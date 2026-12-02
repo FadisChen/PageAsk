@@ -163,6 +163,19 @@
         </div>
 
         <div class="dialog-field">
+          <label for="settingsMapsKey">Google Maps API key（選填）</label>
+          <div class="secret-field">
+            <input id="settingsMapsKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+            <button id="settingsToggleMapsKeyButton" type="button">顯示</button>
+          </div>
+          <p>用於地圖查詢（Places API New）；未填時不提供地圖功能。</p>
+          <label class="switch-row" for="settingsMapsUseLocation">
+            <span><strong>地圖查詢使用目前位置</strong></span>
+            <input id="settingsMapsUseLocation" type="checkbox">
+          </label>
+        </div>
+
+        <div class="dialog-field">
           <label>Gemini Live 模型</label>
           <p>固定使用 Gemini 3.8 Live，支援低延遲語音對談與非同步工具呼叫。</p>
         </div>

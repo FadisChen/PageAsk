@@ -18,6 +18,7 @@ export const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 export const WS_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
 export const TAVILY_API_BASE = "https://api.tavily.com";
+export const PLACES_API_BASE = "https://places.googleapis.com/v1";
 
 export const SETTINGS_KEY = "pageAskSettings";
 export const SOURCE_KEY = "activeSource";
@@ -50,6 +51,8 @@ export const DEFAULT_COMPANION_SYSTEM_PROMPT = `你是 Luna，一位溫暖、真
 export const DEFAULT_SETTINGS = Object.freeze({
   apiKey: "",
   tavilyApiKey: "",
+  mapsApiKey: "",
+  mapsUseLocation: false,
   liveModel: DEFAULT_LIVE_MODEL,
   voiceName: "Kore",
   auxiliaryModel: AUXILIARY_MODEL,

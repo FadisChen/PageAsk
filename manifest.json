@@ -10,7 +10,8 @@
     "sidePanel",
     "activeTab",
     "scripting",
-    "contextMenus"
+    "contextMenus",
+    "geolocation"
   ],
   "optional_permissions": [
     "tabs",
@@ -21,7 +22,8 @@
   ],
   "host_permissions": [
     "https://generativelanguage.googleapis.com/*",
-    "https://api.tavily.com/*"
+    "https://api.tavily.com/*",
+    "https://places.googleapis.com/*"
   ],
   "optional_host_permissions": [
     "http://*/*",
@@ -48,6 +50,6 @@
     "128": "images/icon48.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://generativelanguage.googleapis.com https://api.tavily.com wss://generativelanguage.googleapis.com"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://generativelanguage.googleapis.com https://api.tavily.com https://places.googleapis.com wss://generativelanguage.googleapis.com"
   }
 }

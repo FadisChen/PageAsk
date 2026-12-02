@@ -294,6 +294,10 @@ h1, h2, h3, p { margin-top: 0; }
 .tool-item strong { display: block; color: var(--ink); }
 .tool-sources { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .tool-sources a { padding: 3px 6px; border: 1px solid var(--rule); color: var(--green); text-decoration: none; background: var(--sheet); }
+.tool-place { display: grid; gap: 1px; margin-top: 6px; }
+.tool-place a { color: var(--green); font-weight: 700; text-decoration: none; }
+.tool-place strong { display: inline; }
+.tool-attribution { display: block; margin-top: 6px; font-size: 10px; }
 
 .tool-confirmation { margin-top: 10px; padding: 12px; border: 1px solid #d8aaa0; border-left: 3px solid var(--rust); background: rgba(242, 222, 215, .65); }
 .tool-confirmation-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

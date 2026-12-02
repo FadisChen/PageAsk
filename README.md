@@ -11,7 +11,7 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 - 陪伴模式：不需要來源即可開始對談
 - Gemini 3.8 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
 - Side panel 內可切換 VRM 或 AvatarTrueMan 真人 2D Avatar；兩者都支援表情、待機動作與 lip-sync，VRM 另支援骨骼手勢
-- Tavily 網路搜尋（選填 BYOK）與非同步 YouTube 影片分析
+- Tavily 網路搜尋、Google 地圖查詢（皆選填 BYOK）與非同步 YouTube 影片分析
 - 陪伴人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
 - 對談歷史紀錄：搜尋、展開逐字稿、釘選、刪除與匯出 Markdown
 - 純文字模式：不申請麥克風也能使用 Live 文字輸入與字幕
@@ -48,6 +48,7 @@ flowchart LR
 - `sidepanel.js`：主產品介面、Live session、音訊、記憶、工具 feed 與確認 UI
 - `background.js`：執行 Chrome API、開啟 side panel、處理 runtime message
 - `js/gemini.js`：Gemini Live WebSocket、非同步 function calling、Tavily 網路搜尋、YouTube 與工具回應排程
+- `js/places.js`：`find_place` 工具宣告、Google Places API (New) 文字搜尋與 key 驗證
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
 - `js/screen-share.js`：getDisplayMedia 畫面擷取、縮圖與 JPEG 影格
 - `js/file-parser.js`：PDF.js 與文字檔解析
@@ -64,6 +65,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | Tool | 用途 | 執行方式 |
 | --- | --- | --- |
 | `search_web` | 以 Tavily 搜尋補充即時來源 | 僅在設定 Tavily API key 時提供；結果以 `WHEN_IDLE` 回傳 |
+| `find_place` | 以 Google 地圖查詢地點、地址、評分與營業狀態 | 僅在設定 Google Maps API key 時提供；可選用目前位置作為 5 公里偏好範圍；結果以 `WHEN_IDLE` 回傳，側欄同時顯示地點卡片 |
 | `analyze_youtube_video` | 分析公開 YouTube 影片與指定時間片段 | 輔助模型（預設 Gemini 3.5 Flash-Lite），非同步執行 |
 | `set_avatar_emotion` | 設定 Avatar 情緒 | `NON_BLOCKING`，不阻塞語音 |
 | `play_avatar_gesture` | 播放 Avatar 手勢 | `NON_BLOCKING`，不阻塞語音 |
@@ -84,6 +86,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | Extension | Chrome Manifest V3 | Chrome 120+ | Side Panel、service worker、optional permissions |
 | Live model | `gemini-3.8-live` | 固定 allowlist | 即時雙向語音與文字對談 |
 | Search API | Tavily Search | 使用者自備 API key（選填） | 網路搜尋（`search_depth: basic`，每次 1 credit） |
+| Maps API | Google Places API (New) Text Search | 使用者自備 API key（選填，需在 Google Cloud 啟用 Places API (New)） | 地圖查詢（`find_place`） |
 | Auxiliary model | `gemini-3.5-flash-lite` | 預設值，可在設定表單修改 | YouTube 分析與記憶整理 |
 | 3D | Three.js | `^0.178.0` | WebGL 場景、動畫與音訊視覺化 |
 | VRM | `@pixiv/three-vrm` | `^3.4.0` | 載入與更新 VRM Avatar |
@@ -123,7 +126,7 @@ dist/
 2. 啟用「開發人員模式」。
 3. 點擊「載入未封裝項目」。
 4. 選擇專案下的 `dist/`。
-5. 開啟 PageAsk side panel，在設定中輸入 Gemini API key（需要網路搜尋時再填 Tavily API key），使用「測試並儲存」。
+5. 開啟 PageAsk side panel，在設定中輸入 Gemini API key（需要網路搜尋時再填 Tavily API key，需要地圖查詢時再填 Google Maps API key），使用「測試並儲存」。
 
 修改程式後重新執行 `npm run build`，再回到 `chrome://extensions/` 按下 extension 的重新載入按鈕。
 
@@ -150,7 +153,7 @@ dist/
 
 ## 資料與隱私
 
-- Gemini 與 Tavily API key 未加密保存在 `chrome.storage.local`，只適合個人裝置使用。
+- Gemini、Tavily 與 Google Maps API key 未加密保存在 `chrome.storage.local`，只適合個人裝置使用。
 - 目前來源保存在 `chrome.storage.session`，Chrome 重啟後會清除。
 - Side panel 隱藏或卸載時，若沒有進行中的對談／記憶整理，暫存來源與當前字幕會清除；歷史、設定與長期記憶不受影響。
 - 陪伴模式長期記憶、歷史紀錄與設定保存在本機 extension storage。

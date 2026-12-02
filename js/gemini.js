@@ -977,7 +977,7 @@ export class LiveSession {
 
 export function friendlyApiError(error) {
   if (error?.name === "AbortError") return "查詢已取消。";
-  if (error?.name === "TavilyError") return error.message;
+  if (error?.name === "TavilyError" || error?.name === "PlacesError") return error.message;
   if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
     return "麥克風權限被拒絕，請在 Chrome 網站設定中允許 PageAsk 使用麥克風。";
   }

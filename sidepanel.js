@@ -57,6 +57,14 @@ import {
   saveSource,
   updateMemory,
 } from "./js/storage.js";
+import {
+  FIND_PLACE_TOOL_NAME,
+  buildFindPlaceDeclaration,
+  buildFindPlaceRules,
+  checkMapsKey,
+  getCurrentLocation,
+  runPlaceSearch,
+} from "./js/places.js";
 import { mergePartial } from "./js/transcript.js";
 
 if (globalThis.pdfjsLib?.GlobalWorkerOptions) {
@@ -126,6 +134,7 @@ const elements = Object.fromEntries([
   "textOnlyMode",
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
+  "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
   "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
@@ -205,6 +214,7 @@ elements.settingsCloseButton.addEventListener("click", closeSettings);
 elements.settingsCancelButton.addEventListener("click", closeSettings);
 elements.settingsToggleKeyButton.addEventListener("click", () => toggleSecretField(elements.settingsApiKey, elements.settingsToggleKeyButton));
 elements.settingsToggleTavilyKeyButton.addEventListener("click", () => toggleSecretField(elements.settingsTavilyKey, elements.settingsToggleTavilyKeyButton));
+elements.settingsToggleMapsKeyButton.addEventListener("click", () => toggleSecretField(elements.settingsMapsKey, elements.settingsToggleMapsKeyButton));
 elements.settingsTestButton.addEventListener("click", testAndSaveSettings);
 elements.settingsResetPromptButton.addEventListener("click", () => {
   elements.settingsCompanionPrompt.value = DEFAULT_COMPANION_SYSTEM_PROMPT;
@@ -558,7 +568,16 @@ async function startSession() {
       { webSearch },
     )
     : buildSystemInstruction(state.source, { webSearch });
-  const workspaceInstruction = state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : "";
+  const mapsEnabled = Boolean(state.settings.mapsApiKey);
+  const workspaceInstruction = `${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
+  const additionalToolDeclarations = [
+    ...(state.browserToolsGranted ? BROWSER_TOOL_DECLARATIONS : []),
+    ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
+  ];
+  const toolHandlers = {
+    ...(state.browserToolsGranted ? createBrowserToolHandlers() : {}),
+    ...(mapsEnabled ? createPlaceToolHandlers() : {}),
+  };
 
   try {
     state.audio = new BrowserAudioEngine({
@@ -577,8 +596,8 @@ async function startSession() {
       voiceName: state.settings.voiceName,
       auxiliaryModel: state.settings.auxiliaryModel,
       systemInstruction: `${systemInstruction}${workspaceInstruction}`,
-      additionalToolDeclarations: state.browserToolsGranted ? BROWSER_TOOL_DECLARATIONS : [],
-      toolHandlers: state.browserToolsGranted ? createBrowserToolHandlers() : {},
+      additionalToolDeclarations,
+      toolHandlers,
       autoContinueIncompleteText: !useMicrophone,
     }, {
       onStatus: setStatus,
@@ -617,6 +636,8 @@ async function openSettings() {
   state.memories = await loadMemories();
   elements.settingsApiKey.value = state.settings.apiKey;
   elements.settingsTavilyKey.value = state.settings.tavilyApiKey;
+  elements.settingsMapsKey.value = state.settings.mapsApiKey;
+  elements.settingsMapsUseLocation.checked = state.settings.mapsUseLocation;
   elements.settingsVoiceName.value = state.settings.voiceName;
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
   elements.settingsTrueManMode.checked = state.settings.avatarMode === "true-man";
@@ -640,6 +661,7 @@ function resetSecretFields() {
   for (const [input, button] of [
     [elements.settingsApiKey, elements.settingsToggleKeyButton],
     [elements.settingsTavilyKey, elements.settingsToggleTavilyKeyButton],
+    [elements.settingsMapsKey, elements.settingsToggleMapsKeyButton],
   ]) {
     input.type = "password";
     button.textContent = "顯示";
@@ -763,6 +785,7 @@ async function testAndSaveSettings() {
       voiceName: next.voiceName,
     });
     if (next.tavilyApiKey) await checkTavilyKey(next.tavilyApiKey);
+    if (next.mapsApiKey) await checkMapsKey(next.mapsApiKey);
     state.settings = await saveSettingsWithAvatar(next);
     showSettingsTestStatus("Live 連線成功，設定已儲存。", false, true);
     if (state.memoryProcessing) return;
@@ -837,6 +860,8 @@ function readSettingsForm() {
     ...state.settings,
     apiKey,
     tavilyApiKey: elements.settingsTavilyKey.value.trim(),
+    mapsApiKey: elements.settingsMapsKey.value.trim(),
+    mapsUseLocation: elements.settingsMapsUseLocation.checked,
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
     avatarMode: elements.settingsTrueManMode.checked ? "true-man" : "vrm",
@@ -1061,6 +1086,18 @@ function handleToolEvent(event) {
   state.tools.set(event.id, event);
   while (state.tools.size > 8) state.tools.delete(state.tools.keys().next().value);
   renderTools();
+}
+
+function createPlaceToolHandlers() {
+  return {
+    [FIND_PLACE_TOOL_NAME]: async ({ call, signal }) => {
+      const { mapsApiKey, mapsUseLocation } = state.settings;
+      const location = mapsUseLocation ? await getCurrentLocation() : null;
+      if (signal.aborted) return { response: { result: "工具已取消。" }, scheduling: "SILENT" };
+      const { places, text } = await runPlaceSearch(call.args?.query, { apiKey: mapsApiKey, location, signal });
+      return { response: { result: text, places }, scheduling: "WHEN_IDLE" };
+    },
+  };
 }
 
 function createBrowserToolHandlers() {
@@ -1605,7 +1642,9 @@ function renderTools() {
       ? renderYoutubeToolItem(event)
       : event.name === "search_web"
         ? renderWebSearchToolItem(event)
-        : renderBrowserToolItem(event);
+        : event.name === FIND_PLACE_TOOL_NAME
+          ? renderPlaceToolItem(event)
+          : renderBrowserToolItem(event);
     elements.toolItems.appendChild(item);
   }
 }
@@ -1666,6 +1705,45 @@ function renderWebSearchToolItem(event) {
       links.appendChild(anchor);
     }
     item.appendChild(links);
+  }
+  return item;
+}
+
+function renderPlaceToolItem(event) {
+  const item = document.createElement("div");
+  item.className = "tool-item";
+  const title = document.createElement("strong");
+  title.textContent = event.status === "loading" ? "正在查詢地圖…" : event.status === "complete" ? "地圖查詢完成" : "地圖查詢失敗";
+  const query = document.createElement("span");
+  query.textContent = event.error || event.args?.query || "未提供查詢內容";
+  item.append(title, query);
+  const places = event.result?.places;
+  if (Array.isArray(places) && places.length) {
+    for (const place of places) {
+      const row = document.createElement("div");
+      row.className = "tool-place";
+      const name = place.mapsUrl ? document.createElement("a") : document.createElement("strong");
+      name.textContent = place.name || "（未命名）";
+      if (place.mapsUrl) {
+        name.href = place.mapsUrl;
+        name.target = "_blank";
+        name.rel = "noreferrer";
+      }
+      const detail = document.createElement("span");
+      detail.textContent = [
+        place.address,
+        place.rating != null ? `評分 ${place.rating}${place.ratingCount != null ? `（${place.ratingCount}）` : ""}` : "",
+        place.openNow == null ? "" : place.openNow ? "營業中" : "目前休息",
+      ].filter(Boolean).join(" · ");
+      row.append(name, detail);
+      item.appendChild(row);
+    }
+  }
+  if (event.status === "complete") {
+    const attribution = document.createElement("span");
+    attribution.className = "tool-attribution";
+    attribution.textContent = "資料來源：Google Maps";
+    item.appendChild(attribution);
   }
   return item;
 }

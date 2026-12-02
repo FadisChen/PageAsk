@@ -10,9 +10,9 @@ test("manifest uses minimum MV3 permissions and local-only extension code", asyn
   const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.minimum_chrome_version, "120");
-  assert.deepEqual(manifest.permissions.sort(), ["activeTab", "contextMenus", "scripting", "sidePanel", "storage", "unlimitedStorage"].sort());
+  assert.deepEqual(manifest.permissions.sort(), ["activeTab", "contextMenus", "geolocation", "scripting", "sidePanel", "storage", "unlimitedStorage"].sort());
   assert.deepEqual(manifest.optional_permissions.sort(), ["bookmarks", "downloads", "history", "readingList", "tabs"].sort());
-  assert.deepEqual(manifest.host_permissions.sort(), ["https://api.tavily.com/*", "https://generativelanguage.googleapis.com/*"].sort());
+  assert.deepEqual(manifest.host_permissions.sort(), ["https://api.tavily.com/*", "https://generativelanguage.googleapis.com/*", "https://places.googleapis.com/*"].sort());
   assert.deepEqual(manifest.optional_host_permissions.sort(), ["http://*/*", "https://*/*"].sort());
   assert.equal("options_page" in manifest, false);
   assert.equal("content_scripts" in manifest, false);
@@ -40,7 +40,8 @@ test("production source contains only the approved models and no fallback provid
     "gemini-3.5-flash-lite",
     "gemini-3.8-live",
   ]);
-  assert.doesNotMatch(source, /googleMaps|<all_urls>/i);
+  // find_place uses the Places REST API with the user's own key; Gemini's built-in googleMaps tool stays off.
+  assert.doesNotMatch(source, /googleMaps\s*:|<all_urls>/i);
 });
 
 test("side panel declares TranscriptCollector before creating state", async () => {

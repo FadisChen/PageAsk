@@ -25,6 +25,11 @@ test("legacy settings receive companion defaults without losing existing values"
   assert.equal(settings.apiKey, "key");
   assert.equal(settings.tavilyApiKey, "");
   assert.equal(cleanSettings({ tavilyApiKey: " tvly-key " }).tavilyApiKey, "tvly-key");
+  assert.equal(settings.mapsApiKey, "");
+  assert.equal(settings.mapsUseLocation, false);
+  assert.equal(cleanSettings({ mapsApiKey: " AIza-key ", mapsUseLocation: true }).mapsApiKey, "AIza-key");
+  assert.equal(cleanSettings({ mapsUseLocation: true }).mapsUseLocation, true);
+  assert.equal(cleanSettings({ mapsUseLocation: "yes" }).mapsUseLocation, false);
   assert.equal(settings.liveModel, DEFAULT_LIVE_MODEL);
   assert.equal(settings.voiceName, "Aoede");
   assert.equal(settings.conversationMode, "reading");
