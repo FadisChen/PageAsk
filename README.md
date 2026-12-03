@@ -25,6 +25,7 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 Side panel 統一管理語音、字幕、Avatar、來源、設定、歷史紀錄與工具確認。
 
 - Avatar 預設使用 VRM；可在「設定 → 真人模式」切換至 Luna 真人模式。沒有進行中的對談時，儲存設定後會立即切換。
+- 「設定 → 顯示逐字稿」預設開啟；關閉後不在 Avatar 上顯示字幕，仍可由「逐字稿 ↗」查看完整內容。
 
 - 語音模式使用麥克風與 VAD；啟用「純文字模式」時不會建立麥克風擷取，只使用 Live 文字輸入與字幕。
 - Live session 使用 context window compression（25,000 tokens 觸發、sliding window 目標 8,000 tokens）、session resumption 與 GoAway/斷線重連。

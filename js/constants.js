@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   tavilyApiKey: "",
   mapsApiKey: "",
   mapsUseLocation: false,
+  showCaption: true,
   liveModel: DEFAULT_LIVE_MODEL,
   voiceName: "Kore",
   auxiliaryModel: AUXILIARY_MODEL,

@@ -135,7 +135,7 @@ const elements = Object.fromEntries([
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsTestButton", "settingsTestStatus",
+  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
   "saveNewMemoryButton", "cancelNewMemoryButton", "memoryList",
@@ -656,6 +656,7 @@ async function openSettings() {
   elements.settingsVoiceName.value = state.settings.voiceName;
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
   elements.settingsTrueManMode.checked = state.settings.avatarMode === "true-man";
+  elements.settingsShowCaption.checked = state.settings.showCaption;
   elements.settingsCompanionPrompt.value = state.settings.companionSystemPrompt;
   elements.settingsMemoryEnabled.checked = state.settings.companionMemoryEnabled;
   elements.settingsMemoryBudget.value = state.settings.companionMemoryBudgetTokens;
@@ -880,6 +881,7 @@ function readSettingsForm() {
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
     avatarMode: elements.settingsTrueManMode.checked ? "true-man" : "vrm",
+    showCaption: elements.settingsShowCaption.checked,
     companionSystemPrompt: elements.settingsCompanionPrompt.value,
     companionMemoryEnabled: elements.settingsMemoryEnabled.checked,
     companionMemoryBudgetTokens: Number(elements.settingsMemoryBudget.value),
@@ -1595,6 +1597,7 @@ function renderStatus() {
 }
 
 function renderTranscript() {
+  elements.captionText.classList.toggle("is-hidden", !state.settings.showCaption);
   const lines = state.transcript.preview();
   const latest = lines.at(-1);
   const caption = latest?.text || "";
