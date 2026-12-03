@@ -11,7 +11,7 @@ const EXPRESSION_ALIASES = {
   neutral: ["neutral", "Neutral"],
   happy: ["happy", "Happy", "joy", "Joy", "smile"],
   sad: ["sad", "Sad"],
-  angry: ["angry", "Angry"],
+  relaxed: ["relaxed", "Relaxed", "fun", "Fun"],
   surprised: ["surprised", "Surprised"],
   aa: ["aa", "A", "a", "mouthA", "mouth_aa", "vowelA"],
   ih: ["ih", "I", "i", "mouthI", "mouth_ih", "vowelI"],
@@ -21,6 +21,13 @@ const EXPRESSION_ALIASES = {
   blink: ["blink", "Blink", "eyesClosed"],
   blinkLeft: ["blinkLeft", "Blink_L", "blink_l", "eyeBlinkLeft"],
   blinkRight: ["blinkRight", "Blink_R", "blink_r", "eyeBlinkRight"],
+};
+
+// The reply emotions are Luna's; each maps to the closest VRM preset and strength.
+const VRM_EMOTIONS = {
+  neutral: ["neutral", 1], happy: ["happy", 1], excited: ["happy", 1], amused: ["happy", 0.8],
+  sad: ["sad", 1], concerned: ["sad", 0.6], surprised: ["surprised", 1], curious: ["surprised", 0.3],
+  confused: ["surprised", 0.35], reassuring: ["relaxed", 1], thoughtful: ["relaxed", 0.4], embarrassed: ["relaxed", 0.5],
 };
 
 const normalizeName = (value) => String(value).replace(/[^a-z0-9]/gi, "").toLowerCase();
@@ -293,8 +300,12 @@ export class VrmAvatarController {
   }
 
   applyExpressions() {
-    for (const name of AVATAR_EMOTIONS) {
-      const weight = name === this.emotion ? this.emotionMix : name === this.emotionFrom ? 1 - this.emotionMix : 0;
+    const weights = { neutral: 0, happy: 0, sad: 0, surprised: 0, relaxed: 0 };
+    for (const [emotion, mix] of [[this.emotionFrom, 1 - this.emotionMix], [this.emotion, this.emotionMix]]) {
+      const [name, strength] = VRM_EMOTIONS[emotion];
+      weights[name] += mix * strength;
+    }
+    for (const [name, weight] of Object.entries(weights)) {
       const mouthExpression = name === "happy" || name === "surprised";
       this.setExpression(name, mouthExpression ? weight * SHA_MOUTH_INTENSITY : weight);
     }

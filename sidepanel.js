@@ -197,6 +197,8 @@ function populateVoiceOptions(select) {
 populateVoiceOptions(elements.settingsVoiceName);
 
 elements.settingsButton.addEventListener("click", openSettings);
+elements.voiceStage.addEventListener("pointermove", followAvatarPointer);
+elements.trueManAvatarCanvas.addEventListener("pointerdown", (event) => { followAvatarPointer(event); avatarController?.tap?.(); });
 elements.historyButton.addEventListener("click", openHistory);
 elements.historyCloseButton.addEventListener("click", closeHistory);
 elements.historyDialog.addEventListener("click", (event) => {
@@ -362,7 +364,7 @@ async function prepareAvatarController(mode) {
       onError: (error) => { loadError = error; showAvatarError(mode, error, requestToken); },
     });
   const modelUrl = mode === "true-man"
-    ? chrome.runtime.getURL("avatars/true-man/avatar-manifest.json")
+    ? chrome.runtime.getURL("avatars/luna/")
     : chrome.runtime.getURL("avatars/sha.vrm");
   const loaded = await controller.load(modelUrl);
   if (requestToken !== avatarLoadToken) {
@@ -404,6 +406,18 @@ function showAvatarError(mode, error, requestToken) {
   console.warn(`PageAsk ${mode === "true-man" ? "真人" : "VRM"} Avatar:`, error.message);
 }
 
+// Luna turns toward the pointer and shrinks back when touched; the VRM canvas keeps its own drag controls.
+function followAvatarPointer(event) {
+  if (!avatarController?.setAim) return;
+  const rect = elements.trueManAvatarCanvas.getBoundingClientRect();
+  const unit = rect.width * 0.6;
+  if (!unit) return;
+  avatarController.setAim(
+    (event.clientX - rect.left - rect.width / 2) / unit,
+    (event.clientY - rect.top - rect.height * 0.3) / unit,
+  );
+}
+
 function updateAvatarFrame(now) {
   const delta = Math.min(0.1, Math.max(0, (now - avatarFrameTime) / 1000));
   avatarFrameTime = now;
@@ -411,10 +425,11 @@ function updateAvatarFrame(now) {
     const playing = Boolean(state.audio?.isPlaying());
     avatarPendingDelta += delta;
     // Idle panels only need a gentle breathing loop, so render at a lower rate.
-    if (state.started || playing || avatarPendingDelta >= AVATAR_IDLE_FRAME_SECONDS) {
+    if (state.started || playing || avatarController.needsFrame?.() || avatarPendingDelta >= AVATAR_IDLE_FRAME_SECONDS) {
       const mouth = lipSync?.update(playing);
       if (mouth) avatarController.setViseme(mouth.viseme, mouth.weight, mouth.rms);
       avatarController.setState(avatarStateMachine.state);
+      avatarController.setSearching?.(Boolean(state.session?.toolJobs.size));
       avatarController.update(avatarPendingDelta, playing);
       avatarPendingDelta = 0;
     }
@@ -602,7 +617,7 @@ async function startSession() {
     }, {
       onStatus: setStatus,
       onAudio: (bytes) => state.audio?.playPcm24k(bytes),
-      onUserTranscript: (text) => { state.transcript.onUser(text); scheduleTranscriptRender(); },
+      onUserTranscript: (text) => { state.transcript.onUser(text); avatarController?.noteUserSpeech?.(); scheduleTranscriptRender(); },
       onModelTranscript: (text) => { state.transcript.onModel(text); scheduleTranscriptRender(); },
       onInterrupted: () => { state.audio?.flushPlayback(); state.transcript.onInterrupted(); scheduleTranscriptRender(); },
       onTurnComplete: () => { state.transcript.onTurnComplete(); scheduleTranscriptRender(); },

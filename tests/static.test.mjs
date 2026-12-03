@@ -177,19 +177,10 @@ test("真人 Avatar keeps the shared output-drained controller interface", async
   assert.match(controller, /resetAnimation\(\)\s*\{\s*this\.reset\(\);\s*\}/);
 });
 
-test("真人 Avatar assets are local and use only the required variants", async () => {
-  const manifest = JSON.parse(await readFile(path.join(root, "avatars", "true-man", "avatar-manifest.json"), "utf8"));
-  const required = [
-    manifest.base,
-    manifest.blink,
-    ...Object.values(manifest.visemes),
-    ...Object.values(manifest.emotions).filter(Boolean),
-    ...Object.values(manifest.gaze),
-  ];
-  for (const relativePath of required) {
-    await readFile(path.resolve(root, "avatars", "true-man", relativePath.replace(/^\.\//, "")));
-  }
-  assert.deepEqual(Object.keys(manifest.gaze).sort(), ["left-soft", "right-soft"]);
+test("真人 Avatar ships every Luna sprite the controller can ask for", async () => {
+  const { LUNA_SPRITE_KEYS } = await import("../js/avatar/true-man-avatar-controller.js");
+  assert.equal(LUNA_SPRITE_KEYS.length, 41);
+  for (const key of LUNA_SPRITE_KEYS) await readFile(path.join(root, "avatars", "luna", `${key}.webp`));
 });
 
 test("screen sharing uses the Chrome picker and stops with the session", async () => {

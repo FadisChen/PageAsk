@@ -14,7 +14,9 @@
   <canvas id="avatar"></canvas>
   <div class="controls">
     <label>狀態 <select id="state"><option>idle</option><option>listening</option><option>thinking</option><option>speaking</option></select></label>
-    <label>表情 <select id="emotion"><option>neutral</option><option>happy</option><option>sad</option><option>angry</option><option>surprised</option></select></label>
+    <label>表情 <select id="emotion"></select></label>
+    <label><input id="searching" type="checkbox"> 模擬搜尋中</label>
+    <label><input id="userTalk" type="checkbox"> 模擬使用者說話（狀態選 listening）</label>
     <label>手勢 <select id="gesture"><option>nod</option><option>shake_head</option><option>tilt_head</option><option>bow</option><option>shrug</option><option>wave</option></select></label>
     <button id="playGesture">播放手勢</button>
     <label><input id="speak" type="checkbox"> 模擬說話</label>
@@ -24,12 +26,19 @@
   <script type="module">
     // Local-only harness: serve the repo root and open /tools/true-man-harness.html.
     import { TrueManAvatarController } from "../js/avatar/true-man-avatar-controller.js";
+    import { AVATAR_EMOTIONS } from "../js/avatar/emotions.js";
 
     const $ = (id) => document.getElementById(id);
     const avatar = new TrueManAvatarController($("avatar"), { onError: (error) => { $("info").textContent = error.message; } });
-    await avatar.load(new URL("../avatars/true-man/avatar-manifest.json", location.href).href);
-    const visemes = ["aa", "ih", "ee", "oh", "ou"];
-    const speech = { syllableAt: 0, viseme: "aa", peak: 0.5 };
+    for (const name of AVATAR_EMOTIONS) $("emotion").add(new Option(name));
+    await avatar.load(new URL("../avatars/luna/", location.href).href);
+    $("avatar").addEventListener("pointerdown", () => avatar.tap());
+    $("avatar").addEventListener("pointermove", (event) => {
+      const rect = $("avatar").getBoundingClientRect();
+      const unit = rect.width * 0.6;
+      avatar.setAim((event.clientX - rect.left - rect.width / 2) / unit, (event.clientY - rect.top - rect.height * 0.3) / unit);
+    });
+    const speech = { syllableAt: 0, peak: 0.5, startedAt: 0 };
     let paused = false;
     let last = performance.now();
 
@@ -39,41 +48,25 @@
       pause() { paused = true; },
       resume() { paused = false; last = performance.now(); },
       step(seconds, frames = 1) { for (let i = 0; i < frames; i += 1) tick(seconds / frames); },
-      // Returns a JPEG data URL of a manifest-space region of the rendered canvas.
-      grab(region, scale = 1) {
-        const canvas = $("avatar");
-        const design = avatar.manifest.canvas;
-        const fit = Math.min(canvas.width / design.width, canvas.height / design.height);
-        const originX = (canvas.width - design.width * fit) / 2;
-        const originY = (canvas.height - design.height * fit) / 2;
-        const shot = document.createElement("canvas");
-        shot.width = region[2] * fit * scale;
-        shot.height = region[3] * fit * scale;
-        const context = shot.getContext("2d");
-        context.fillStyle = getComputedStyle(document.body).backgroundColor;
-        context.fillRect(0, 0, shot.width, shot.height);
-        context.drawImage(canvas, originX + region[0] * fit, originY + region[1] * fit, region[2] * fit, region[3] * fit, 0, 0, shot.width, shot.height);
-        return shot.toDataURL("image/jpeg", 0.92);
-      },
     };
 
     function syntheticMouth(time) {
-      if (!$("speak").checked) return { viseme: "none", weight: 0, rms: 0 };
+      if (!$("speak").checked) return 0;
       if (time >= speech.syllableAt) {
         speech.syllableAt = time + 0.14 + Math.random() * 0.12;
-        speech.viseme = visemes[Math.floor(Math.random() * visemes.length)];
         speech.peak = Math.random() < 0.12 ? 0.95 : 0.35 + Math.random() * 0.3;
         speech.startedAt = time;
       }
       const t = (time - speech.startedAt) / (speech.syllableAt - speech.startedAt);
       const weight = speech.peak * Math.sin(Math.PI * Math.min(1, t));
-      return { viseme: weight > 0.02 ? speech.viseme : "none", weight, rms: weight * 0.2 };
+      return weight * 0.2;
     }
 
     function tick(delta) {
       const speaking = $("speak").checked;
-      const mouth = syntheticMouth(avatar.elapsed + delta);
-      avatar.setViseme(mouth.viseme, mouth.weight, mouth.rms);
+      avatar.setViseme("none", 0, syntheticMouth(avatar.elapsed + delta));
+      avatar.setSearching($("searching").checked);
+      if ($("userTalk").checked) avatar.noteUserSpeech();
       avatar.setState(speaking ? "speaking" : $("state").value);
       avatar.update(delta, speaking);
     }
