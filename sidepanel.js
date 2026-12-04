@@ -40,7 +40,7 @@ import {
   matchesHistorySearch,
 } from "./js/history.js";
 import { fitMemoriesToBudget, processCompanionMemory } from "./js/memory.js";
-import { ScreenShare } from "./js/screen-share.js";
+import { createCameraSource, createScreenSource } from "./js/screen-share.js";
 import { createActiveSource, estimateSourceTokens } from "./js/source.js";
 import {
   cleanModelId,
@@ -128,14 +128,14 @@ const elements = Object.fromEntries([
   "enableBrowserToolsButton",
   "sourceDetailsButton", "sourceSummaryTitle", "sourceDialog", "sourceCloseButton",
   "captionText", "transcriptButton", "transcriptDialog", "transcriptCloseButton", "latestTranscriptButton",
-  "callActions", "startButton", "muteButton", "screenShareButton", "endButton", "transcript", "transcriptEmpty",
-  "toolFeed", "toolFeedState", "toolItems", "toolConfirmation", "confirmationCount", "confirmationItems", "composer", "textInput", "sendButton", "toastRegion",
+  "callActions", "startButton", "muteButton", "screenShareButton", "cameraButton", "cameraPreview", "openCameraSettingsButton", "endButton", "transcript", "transcriptEmpty",
+  "toolFeed", "toolFeedState", "toolItems", "toolConfirmation", "confirmationCount", "confirmationItems", "composer", "textInput", "toastRegion",
   "microphoneNotice", "microphonePermissionTitle", "microphonePermissionText", "openMicrophoneSettingsButton",
   "textOnlyMode",
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsTestButton", "settingsTestStatus",
+  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsProactiveVideo", "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
   "saveNewMemoryButton", "cancelNewMemoryButton", "memoryList",
@@ -164,12 +164,14 @@ const state = {
   history: await loadHistory(),
   session: null,
   audio: null,
-  screenShare: null,
+  videoSource: null,
+  videoKind: null,
   started: false,
   ending: false,
   muted: false,
   microphoneActive: false,
   activeMode: null,
+  activeProactiveVideo: false,
   activeMemoryEnabled: false,
   activeMemoryConfig: null,
   memoryProcessing: false,
@@ -240,7 +242,9 @@ elements.uploadButton.addEventListener("click", () => elements.fileInput.click()
 elements.fileInput.addEventListener("change", handleFileUpload);
 elements.startButton.addEventListener("click", startSession);
 elements.muteButton.addEventListener("click", toggleMute);
-elements.screenShareButton.addEventListener("click", toggleScreenShare);
+elements.screenShareButton.addEventListener("click", () => toggleVideoSource("screen"));
+elements.cameraButton.addEventListener("click", () => toggleVideoSource("camera"));
+elements.openCameraSettingsButton.addEventListener("click", openCameraSettings);
 elements.endButton.addEventListener("click", () => endSession());
 elements.composer.addEventListener("submit", sendText);
 elements.textInput.addEventListener("keydown", handleTextInputKeydown);
@@ -288,7 +292,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 window.addEventListener("beforeunload", () => {
-  state.screenShare?.stop();
+  state.videoSource?.stop();
   state.session?.stop(false);
   void state.audio?.stop();
   void clearTemporaryContent();
@@ -566,6 +570,8 @@ async function startSession() {
     toast(`記憶超過本次預算，已省略 ${promptMemories.omittedCount} 條。`);
   }
   state.microphoneActive = useMicrophone;
+  // 本次連線實際採用的值；對談中改設定要到下次才生效。
+  state.activeProactiveVideo = state.settings.proactiveVideo;
   state.muted = !useMicrophone;
   state.transcript = new TranscriptCollector();
   state.tools.clear();
@@ -614,6 +620,7 @@ async function startSession() {
       additionalToolDeclarations,
       toolHandlers,
       autoContinueIncompleteText: !useMicrophone,
+      proactiveVideo: state.activeProactiveVideo,
     }, {
       onStatus: setStatus,
       onAudio: (bytes) => state.audio?.playPcm24k(bytes),
@@ -657,6 +664,7 @@ async function openSettings() {
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
   elements.settingsTrueManMode.checked = state.settings.avatarMode === "true-man";
   elements.settingsShowCaption.checked = state.settings.showCaption;
+  elements.settingsProactiveVideo.checked = state.settings.proactiveVideo;
   elements.settingsCompanionPrompt.value = state.settings.companionSystemPrompt;
   elements.settingsMemoryEnabled.checked = state.settings.companionMemoryEnabled;
   elements.settingsMemoryBudget.value = state.settings.companionMemoryBudgetTokens;
@@ -882,6 +890,7 @@ function readSettingsForm() {
     auxiliaryModel,
     avatarMode: elements.settingsTrueManMode.checked ? "true-man" : "vrm",
     showCaption: elements.settingsShowCaption.checked,
+    proactiveVideo: elements.settingsProactiveVideo.checked,
     companionSystemPrompt: elements.settingsCompanionPrompt.value,
     companionMemoryEnabled: elements.settingsMemoryEnabled.checked,
     companionMemoryBudgetTokens: Number(elements.settingsMemoryBudget.value),
@@ -901,8 +910,7 @@ async function endSession(showNotice = true, processMemory = true) {
   const transcript = state.transcript.snapshot();
 
   cancelPendingConfirmations();
-  state.screenShare?.stop();
-  state.screenShare = null;
+  stopVideoSource();
   state.session?.stop();
   state.session = null;
   await state.audio?.stop();
@@ -986,35 +994,76 @@ function toggleMute() {
   toast(state.muted ? "麥克風已靜音。" : "麥克風已開啟。 ");
 }
 
-async function toggleScreenShare() {
-  if (state.screenShare) {
-    state.screenShare.stop();
-    state.screenShare = null;
+const VIDEO_SOURCES = {
+  screen: { create: createScreenSource, label: "分享畫面", note: "使用者現在分享的是螢幕畫面。" },
+  camera: { create: createCameraSource, label: "開鏡頭", note: "使用者現在改用鏡頭，之後的影格是鏡頭拍到的實景。" },
+};
+
+function stopVideoSource() {
+  state.videoSource?.stop();
+  state.videoSource = null;
+  state.videoKind = null;
+  elements.cameraPreview.srcObject = null;
+  elements.cameraPreview.classList.add("is-hidden");
+}
+
+// 一次只送一路影像：換來源時先停掉原本的，避免模型分不清畫面出處。
+async function toggleVideoSource(kind) {
+  const { create, label, note } = VIDEO_SOURCES[kind];
+  const wasActive = state.videoKind === kind;
+  stopVideoSource();
+  if (wasActive) {
     renderControls();
-    return toast("已停止分享畫面。 ");
+    return toast(kind === "camera" ? "已關閉鏡頭。" : "已停止分享畫面。 ");
   }
-  if (!state.started || state.ending || !state.session) return;
-  const share = new ScreenShare({
+  if (!state.started || state.ending || !state.session) return renderControls();
+  const source = create({
     onFrame: (bytes) => state.session?.sendVideoFrame(bytes),
     onEnded: () => {
-      if (state.screenShare !== share) return;
-      state.screenShare = null;
+      if (state.videoSource !== source) return;
+      stopVideoSource();
       renderControls();
-      toast("已停止分享畫面。 ");
+      toast(kind === "camera" ? "鏡頭已中斷。" : "已停止分享畫面。 ");
     },
   });
-  state.screenShare = share;
+  state.videoSource = source;
+  state.videoKind = kind;
+  elements.openCameraSettingsButton.classList.add("is-hidden");
   renderControls();
   try {
-    await share.start();
-    if (state.screenShare !== share) return share.stop();
-    toast("正在分享畫面，小書僮每秒會看到一張截圖。 ");
+    await source.start();
+    if (state.videoSource !== source) return source.stop();
+    if (kind === "camera") {
+      elements.cameraPreview.srcObject = source.stream;
+      elements.cameraPreview.classList.remove("is-hidden");
+      void elements.cameraPreview.play().catch(() => {});
+    }
+    if (state.status === "listening") state.session?.sendContextNote(note);
+    const seeing = kind === "camera" ? "鏡頭已開啟" : "正在分享畫面";
+    toast(state.activeProactiveVideo
+      ? `${seeing}，畫面有明顯變化時小書僮可能主動回應。`
+      : `${seeing}，小書僮看得到畫面，開口問就好。`);
   } catch (error) {
-    if (state.screenShare === share) state.screenShare = null;
-    share.stop();
-    toast(error?.name === "NotAllowedError" ? "已取消分享畫面。" : `無法分享畫面：${error.message}`, error?.name !== "NotAllowedError");
+    // 已經換成別的來源時，舊來源的失敗不需要再提示。
+    if (state.videoSource !== source) return;
+    stopVideoSource();
+    const denied = error?.name === "NotAllowedError";
+    if (denied && kind === "camera") {
+      elements.openCameraSettingsButton.classList.remove("is-hidden");
+      toast("鏡頭權限未允許。", true);
+    } else {
+      toast(denied ? "已取消分享畫面。" : `無法${label}：${error.message}`, !denied);
+    }
   } finally {
     renderControls();
+  }
+}
+
+async function openCameraSettings() {
+  try {
+    await chrome.tabs.create({ url: "chrome://settings/content/camera" });
+  } catch {
+    toast("請在 Chrome 設定 → 隱私權和安全性 → 網站設定 → 攝影機中允許 PageAsk。", true);
   }
 }
 
@@ -1579,15 +1628,26 @@ function renderControls() {
   elements.muteButton.classList.toggle("is-hidden", textOnly);
   elements.callActions.classList.toggle("is-text-only", textOnly);
   elements.endButton.disabled = !state.started || state.ending;
-  elements.muteButton.textContent = state.muted ? "開啟麥克風" : "麥克風靜音";
-  const sharing = Boolean(state.screenShare);
-  elements.screenShareButton.disabled = !sharing && (!state.started || state.ending || state.status === "connecting" || state.status === "permission");
-  elements.screenShareButton.textContent = sharing ? "停止分享" : "分享畫面";
-  elements.screenShareButton.classList.toggle("is-sharing", sharing);
-  elements.screenShareButton.setAttribute("aria-pressed", String(sharing));
+  setIconButton(elements.muteButton, state.muted ? "開啟麥克風" : "麥克風靜音", state.muted ? "mic-off" : "mic");
+  const videoBlocked = !state.started || state.ending || state.status === "connecting" || state.status === "permission";
+  for (const [button, kind, idle, active] of [
+    [elements.screenShareButton, "screen", "分享畫面", "停止分享"],
+    [elements.cameraButton, "camera", "開鏡頭", "關鏡頭"],
+  ]) {
+    const on = state.videoKind === kind;
+    button.disabled = !on && videoBlocked;
+    button.classList.toggle("is-sharing", on);
+    button.setAttribute("aria-pressed", String(on));
+    setIconButton(button, on ? active : idle);
+  }
   const canType = state.started && state.status !== "connecting" && state.status !== "permission" && state.status !== "reconnecting";
   elements.textInput.disabled = !canType;
-  elements.sendButton.disabled = !canType;
+}
+
+function setIconButton(button, label, icon) {
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  if (icon) button.querySelector("use").setAttribute("href", `#icon-${icon}`);
 }
 
 function renderStatus() {

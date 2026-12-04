@@ -7,6 +7,13 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="panel-body">
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="icon-mic-off" viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 5 2.2M15 10V6a3 3 0 0 0-5.9-.8M5 11a7 7 0 0 0 11 5.7M19 11a7 7 0 0 1-.4 2.3M12 18v3M8 21h8M4 3l16 18"/></symbol>
+    <symbol id="icon-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+    <symbol id="icon-hangup" viewBox="0 0 24 24"><path d="M3 15v-2c5-5 13-5 18 0v2l-4 1-1-3a12 12 0 0 0-8 0l-1 3z"/></symbol>
+  </svg>
   <main class="panel-shell">
     <header class="masthead">
       <div>
@@ -56,6 +63,7 @@
       <div class="voice-stage" id="voiceStage">
         <canvas class="avatar-canvas" id="avatarCanvas" aria-label="小書僮 VRM Avatar，可用拖曳旋轉與滾輪縮放"></canvas>
         <canvas class="avatar-canvas is-hidden" id="trueManAvatarCanvas" aria-label="小書僮真人模式 Avatar" aria-hidden="true"></canvas>
+        <video class="camera-preview is-hidden" id="cameraPreview" muted playsinline aria-label="鏡頭預覽"></video>
         <div class="avatar-fallback" id="avatarFallback" aria-hidden="true">
           <span class="avatar-fallback-mark">PA</span>
           <span>Avatar 載入中</span>
@@ -85,10 +93,13 @@
 
       <div class="call-actions" id="callActions">
         <button class="button button-primary" id="startButton" type="button">開始對談</button>
-        <button class="button button-quiet" id="muteButton" type="button" disabled>麥克風靜音</button>
-        <button class="button button-quiet" id="screenShareButton" type="button" aria-pressed="false" title="分享分頁、視窗或螢幕畫面給小書僮" disabled>分享畫面</button>
-        <button class="button button-danger" id="endButton" type="button" disabled>結束</button>
+        <button class="button button-quiet call-icon" id="muteButton" type="button" aria-label="麥克風靜音" title="麥克風靜音" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
+        <button class="button button-quiet call-icon" id="screenShareButton" type="button" aria-pressed="false" aria-label="分享畫面" title="分享畫面" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-screen"></use></svg></button>
+        <button class="button button-quiet call-icon" id="cameraButton" type="button" aria-pressed="false" aria-label="開鏡頭" title="開鏡頭" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-camera"></use></svg></button>
+        <button class="button button-danger call-icon" id="endButton" type="button" aria-label="結束對談" title="結束對談" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-hangup"></use></svg></button>
       </div>
+
+      <button class="text-button is-hidden" id="openCameraSettingsButton" type="button">開啟 Chrome 鏡頭權限設定</button>
 
       <section class="tool-confirmation is-hidden" id="toolConfirmation" aria-labelledby="toolConfirmationTitle">
         <div class="tool-confirmation-heading">
@@ -104,7 +115,6 @@
       <form class="composer" id="composer">
         <label class="sr-only" for="textInput">輸入訊息</label>
         <textarea id="textInput" rows="2" maxlength="4000" placeholder="也可以打字提問…" aria-describedby="composerHint" disabled></textarea>
-        <button class="send-button" id="sendButton" type="submit" disabled aria-label="傳送訊息">送出</button>
         <span class="composer-hint" id="composerHint">Enter 送出 · Ctrl+Enter 換行</span>
       </form>
       </div>
@@ -178,7 +188,7 @@
 
         <div class="dialog-field">
           <label>Gemini Live 模型</label>
-          <p>固定使用 Gemini 3.8 Live，支援低延遲語音對談與非同步工具呼叫。</p>
+          <p>固定使用 Gemini 4 Live，支援低延遲語音對談與非同步工具呼叫。</p>
         </div>
 
         <div class="dialog-field">
@@ -195,6 +205,11 @@
         <label class="switch-row" for="settingsTrueManMode">
           <span><strong>真人模式</strong></span>
           <input id="settingsTrueManMode" type="checkbox">
+        </label>
+
+        <label class="switch-row" for="settingsProactiveVideo">
+          <span><strong>看畫面時主動回應</strong><small>分享畫面或開鏡頭時，畫面有明顯變化小書僮會主動說話；會增加 API 用量，下次開始對談生效</small></span>
+          <input id="settingsProactiveVideo" type="checkbox">
         </label>
 
         <label class="switch-row" for="settingsShowCaption">

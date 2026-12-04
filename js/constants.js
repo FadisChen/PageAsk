@@ -1,11 +1,11 @@
 export const LIVE_MODEL_OPTIONS = Object.freeze([
   Object.freeze({
-    id: "gemini-3.8-live",
-    label: "Gemini 3.8 Live（非同步工具）",
+    id: "gemini-4-live",
+    label: "Gemini 4 Live",
   }),
 ]);
 
-export const DEFAULT_LIVE_MODEL = "gemini-3.8-live";
+export const DEFAULT_LIVE_MODEL = "gemini-4-live";
 
 export function getLiveModelOption(id) {
   return LIVE_MODEL_OPTIONS.find((option) => option.id === id)
@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mapsApiKey: "",
   mapsUseLocation: false,
   showCaption: true,
+  proactiveVideo: false,
   liveModel: DEFAULT_LIVE_MODEL,
   voiceName: "Kore",
   auxiliaryModel: AUXILIARY_MODEL,

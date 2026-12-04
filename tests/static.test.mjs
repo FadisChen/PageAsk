@@ -38,7 +38,7 @@ test("production source contains only the approved models and no fallback provid
   const modelNames = [...source.matchAll(/gemini-[a-z0-9.-]+/gi)].map((match) => match[0]);
   assert.deepEqual([...new Set(modelNames)].sort(), [
     "gemini-3.5-flash-lite",
-    "gemini-3.8-live",
+    "gemini-4-live",
   ]);
   // find_place uses the Places REST API with the user's own key; Gemini's built-in googleMaps tool stays off.
   assert.doesNotMatch(source, /googleMaps\s*:|<all_urls>/i);
@@ -67,7 +67,7 @@ test("settings stay inside the side panel dialog", async () => {
   const html = await readFile(path.join(root, "sidepanel.html"), "utf8");
   const script = await readFile(path.join(root, "sidepanel.js"), "utf8");
   assert.match(html, /<dialog[^>]+id="settingsDialog"/);
-  assert.match(html, /固定使用 Gemini 3\.8 Live/);
+  assert.match(html, /固定使用 Gemini 4 Live/);
   assert.doesNotMatch(html, /settingsLiveModel/);
   assert.doesNotMatch(html, /thinkingLevel|thinkingConfig/);
   assert.match(script, /settingsDialog\.showModal\(\)/);
@@ -183,7 +183,7 @@ test("真人 Avatar ships every Luna sprite the controller can ask for", async (
   for (const key of LUNA_SPRITE_KEYS) await readFile(path.join(root, "avatars", "luna", `${key}.webp`));
 });
 
-test("screen sharing uses the Chrome picker and stops with the session", async () => {
+test("screen sharing and camera feed one video source that stops with the session", async () => {
   const html = await readFile(path.join(root, "sidepanel.html"), "utf8");
   const panel = await readFile(path.join(root, "sidepanel.js"), "utf8");
   const share = await readFile(path.join(root, "js", "screen-share.js"), "utf8");
@@ -191,7 +191,28 @@ test("screen sharing uses the Chrome picker and stops with the session", async (
   assert.match(share, /getDisplayMedia\(/);
   assert.match(share, /image\/jpeg/);
   assert.match(panel, /sendVideoFrame\(bytes\)/);
-  assert.match(panel, /async function endSession[\s\S]*?state\.screenShare\?\.stop\(\)/);
+  assert.match(panel, /async function endSession[\s\S]*?stopVideoSource\(\)/);
+  assert.match(share, /getUserMedia\(\{\s*video:/);
+  assert.match(html, /id="cameraButton"[^>]*disabled/);
+  assert.match(html, /id="cameraPreview"/);
+  assert.match(html, /id="settingsProactiveVideo"/);
+  assert.match(panel, /async function toggleVideoSource\(kind\)[\s\S]*?stopVideoSource\(\);[\s\S]*?create\(\{/);
+  assert.doesNotMatch(html, /id="sendButton"/);
+  for (const id of ["muteButton", "screenShareButton", "cameraButton", "endButton"]) {
+    const tag = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`))?.[0] || "";
+    assert.match(tag, /aria-label="/, id);
+    assert.match(tag, /title="/, id);
+  }
+});
+
+test("unchanged frames are skipped until the heartbeat is due", async () => {
+  const { frameDifference, shouldSendFrame } = await import("../js/screen-share.js");
+  const base = new Uint8Array([10, 10, 10, 10]);
+  assert.equal(frameDifference(null, base), Infinity);
+  assert.equal(frameDifference(base, new Uint8Array([10, 12, 10, 18])), 2.5);
+  assert.equal(shouldSendFrame({ diff: 0, sinceLastSentMs: 1000 }), false);
+  assert.equal(shouldSendFrame({ diff: 8, sinceLastSentMs: 1000 }), true);
+  assert.equal(shouldSendFrame({ diff: 0, sinceLastSentMs: 10000 }), true);
 });
 
 test("screen frames are scaled down to the maximum edge", async () => {

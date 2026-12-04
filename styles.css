@@ -141,9 +141,13 @@ h1, h2, h3, p { margin-top: 0; }
 
 .source-actions, .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.call-actions { grid-template-columns: 1.1fr 1fr 1fr .66fr; }
-.call-actions.is-text-only { grid-template-columns: 1.25fr 1fr .72fr; }
-#screenShareButton.is-sharing { background: var(--green); color: #fff; }
+.call-actions { display: flex; }
+.call-actions #startButton { flex: 1; }
+.call-actions .call-icon { display: grid; flex: none; width: 40px; padding: 0; place-items: center; }
+.call-actions .call-icon.is-sharing { background: var(--green); color: #fff; }
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.call-glyph { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.camera-preview { position: absolute; z-index: 2; top: 8px; right: 8px; width: 30%; max-width: 140px; border-radius: 6px; background: #000; transform: scaleX(-1); pointer-events: none; }
 
 .button {
   min-height: 40px;
@@ -308,7 +312,7 @@ h1, h2, h3, p { margin-top: 0; }
 .confirmation-item p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
 .confirmation-actions { display: flex; gap: 7px; }
 
-.composer { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.composer { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 .composer textarea, .settings-content input, .settings-content select {
   width: 100%;
   border: 1px solid var(--rule);
@@ -320,8 +324,6 @@ h1, h2, h3, p { margin-top: 0; }
 .composer textarea { min-height: 46px; max-height: 120px; padding: 10px 11px; resize: vertical; font-size: 12px; line-height: 1.4; }
 .composer textarea:focus, .settings-content input:focus, .settings-content select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(36,107,97,.1); }
 .composer-hint { grid-column: 1 / -1; margin-top: -3px; color: var(--muted); font-size: 9px; letter-spacing: .03em; }
-.send-button { align-self: stretch; min-width: 54px; border: 0; border-radius: 4px; background: var(--gold); color: #2f2514; font-size: 11px; font-weight: 800; cursor: pointer; }
-.send-button:disabled { opacity: .4; cursor: not-allowed; }
 
 .toast-region { position: fixed; right: 14px; bottom: 14px; z-index: 20; display: grid; gap: 7px; width: min(300px, calc(100vw - 28px)); }
 .toast { padding: 11px 13px; border: 1px solid var(--green); border-radius: 4px; background: var(--green-deep); color: var(--sheet); box-shadow: var(--shadow); font-size: 11px; animation: toast-in .2s ease-out; }

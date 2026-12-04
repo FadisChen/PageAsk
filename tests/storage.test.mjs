@@ -51,9 +51,13 @@ test("the untouched legacy companion prompt upgrades to the Luna default but cus
   assert.match(DEFAULT_COMPANION_SYSTEM_PROMPT, /不要主動說出或暗示自己是 AI/);
 });
 
-test("only Gemini 3.8 Live is preserved and unknown values fall back to it", () => {
+test("only Gemini 4 Live is preserved and older or unknown values fall back to it", () => {
   assert.equal(cleanSettings({ liveModel: LIVE_MODEL_OPTIONS[0].id }).liveModel, LIVE_MODEL_OPTIONS[0].id);
   assert.equal(cleanSettings({ liveModel: "unknown-live-model" }).liveModel, DEFAULT_LIVE_MODEL);
+  assert.equal(cleanSettings({ liveModel: "gemini-3.8-live" }).liveModel, "gemini-4-live");
+  assert.equal(cleanSettings({}).proactiveVideo, false);
+  assert.equal(cleanSettings({ proactiveVideo: "true" }).proactiveVideo, false);
+  assert.equal(cleanSettings({ proactiveVideo: true }).proactiveVideo, true);
   assert.equal("liveThinkingLevel" in cleanSettings({ liveThinkingLevel: "HIGH" }), false);
 });
 

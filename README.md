@@ -9,13 +9,14 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 - 閱讀模式：使用整頁內容、網頁區塊、右鍵反白文字或本機檔案作為對談來源
 - 本機來源支援 PDF、TXT、Markdown、CSV 與 JSON；檔案先在瀏覽器內抽取文字（TXT/CSV 自動辨識 UTF-8 或 Big5；沒有文字層的掃描 PDF 會提示不支援）
 - 陪伴模式：不需要來源即可開始對談
-- Gemini 3.8 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
+- Gemini 4 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
 - Side panel 內可切換 VRM 或 Luna 真人 2D Avatar；兩者都支援表情、待機動作與 lip-sync，VRM 另支援骨骼手勢
 - Tavily 網路搜尋、Google 地圖查詢（皆選填 BYOK）與非同步 YouTube 影片分析
 - 陪伴人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
 - 對談歷史紀錄：搜尋、展開逐字稿、釘選、刪除與匯出 Markdown
 - 純文字模式：不申請麥克風也能使用 Live 文字輸入與字幕
-- 分享畫面：對談中以 Chrome 原生選擇器分享分頁、視窗或螢幕，每秒送一張 JPEG 給 Live
+- 分享畫面／鏡頭：對談中分享分頁、視窗、螢幕，或開鏡頭（一次一種）；最多每秒一張 JPEG，畫面沒變化時只每 10 秒送一張
+- 看畫面時主動回應（設定頁開關，預設關閉，下次開始對談生效）：使用 Gemini 4 Live 的 proactive video，畫面有明顯變化時模型可能主動開口；會增加 API 用量。此模型的 proactive audio 恆開，可能略過與對話無關的聲音
 - Side panel 內顯示 tool feed、網路搜尋來源、YouTube 結果與瀏覽器工具結果
 - 瀏覽器工具：分頁、歷史紀錄、書籤、Reading List、下載狀態
 - 會改變瀏覽器狀態的操作一律先顯示確認卡片
@@ -51,7 +52,7 @@ flowchart LR
 - `js/gemini.js`：Gemini Live WebSocket、非同步 function calling、Tavily 網路搜尋、YouTube 與工具回應排程
 - `js/places.js`：`find_place` 工具宣告、Google Places API (New) 文字搜尋與 key 驗證
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
-- `js/screen-share.js`：getDisplayMedia 畫面擷取、縮圖與 JPEG 影格
+- `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
 - `js/file-parser.js`：PDF.js 與文字檔解析
 - `js/history.js` / `js/memory.js`：歷史紀錄與陪伴記憶的清理、上限、匯出與整理
 - `js/avatar/`：Three.js／VRM、Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
@@ -85,7 +86,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | 類別 | 技術 | 版本或設定 | 用途 |
 | --- | --- | --- | --- |
 | Extension | Chrome Manifest V3 | Chrome 120+ | Side Panel、service worker、optional permissions |
-| Live model | `gemini-3.8-live` | 固定 allowlist | 即時雙向語音與文字對談 |
+| Live model | `gemini-4-live` | 固定 allowlist | 即時雙向語音與文字對談 |
 | Search API | Tavily Search | 使用者自備 API key（選填） | 網路搜尋（`search_depth: basic`，每次 1 credit） |
 | Maps API | Google Places API (New) Text Search | 使用者自備 API key（選填，需在 Google Cloud 啟用 Places API (New)） | 地圖查詢（`find_place`） |
 | Auxiliary model | `gemini-3.5-flash-lite` | 預設值，可在設定表單修改 | YouTube 分析與記憶整理 |
@@ -175,7 +176,7 @@ PageAsk/
 │   ├── gemini.js                 # Gemini Live 與非同步 tools
 │   ├── audio.js                  # 麥克風與音訊播放
 │   ├── audio-capture-worklet.js  # 麥克風 AudioWorklet
-│   ├── screen-share.js           # 分享畫面影格擷取
+│   ├── screen-share.js           # 螢幕／鏡頭影格擷取
 │   ├── file-parser.js             # PDF、文字、JSON 來源解析
 │   ├── history.js                # 對談歷史建立、搜尋與匯出
 │   ├── memory.js                 # 記憶 token 預算與會後整理
@@ -227,7 +228,7 @@ npm run build
 
 - PCM 音訊轉換、AudioWorklet 與文字模式
 - 檔案解析、PDF 頁序、來源大小與 URL 驗證
-- Gemini 3.8 Live setup、VAD、compression、resumption、重連與 `NON_BLOCKING` tools
+- Gemini 4 Live setup、VAD、compression、resumption、重連與 `NON_BLOCKING` tools
 - 網路搜尋、YouTube、`WHEN_IDLE` function response 與取消流程
 - Avatar tools 靜默執行、字幕工具資訊過濾
 - optional permissions、瀏覽器工具安全 URL 與 mutation confirmation

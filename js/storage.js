@@ -34,6 +34,7 @@ export function cleanSettings(value) {
     mapsApiKey: typeof settings.mapsApiKey === "string" ? settings.mapsApiKey.trim() : DEFAULT_SETTINGS.mapsApiKey,
     mapsUseLocation: settings.mapsUseLocation === true,
     showCaption: settings.showCaption !== false,
+    proactiveVideo: settings.proactiveVideo === true,
     liveModel: getLiveModelOption(settings.liveModel).id,
     voiceName: VOICES.includes(settings.voiceName) ? settings.voiceName : DEFAULT_SETTINGS.voiceName,
     auxiliaryModel: cleanModelId(settings.auxiliaryModel, DEFAULT_SETTINGS.auxiliaryModel),
