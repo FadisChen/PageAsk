@@ -1,6 +1,17 @@
+const MICROPHONE_CONSTRAINTS = Object.freeze({
+  audio: Object.freeze({
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  }),
+  video: false,
+});
+
 export class BrowserAudioEngine {
-  constructor({ onAudioChunk, onLevel, onOutputStarted, onOutputDrained } = {}) {
+  constructor({ onAudioChunk, onLevel, onOutputStarted, onOutputDrained, onStateChange } = {}) {
     this.onAudioChunk = onAudioChunk;
+    this.onStateChange = onStateChange;
     this.onLevel = onLevel;
     this.onOutputStarted = onOutputStarted;
     this.onOutputDrained = onOutputDrained;
@@ -18,15 +29,29 @@ export class BrowserAudioEngine {
     this.startGeneration = 0;
   }
 
+  // Safari 只允許在使用者手勢的同步呼叫鏈中建立並啟動 AudioContext；
+  // 需要先 await 其他工作的呼叫端，請在點擊處理器開頭同步呼叫 prepare()，之後 start() 會沿用它。
+  prepare() {
+    if (this.context && this.context.state !== "closed") return this.context;
+    const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioContextClass) throw new Error("此瀏覽器不支援 Web Audio API。");
+    const context = new AudioContextClass({ latencyHint: "interactive" });
+    this.context = context;
+    context.onstatechange = () => this.onStateChange?.(context.state);
+    // 不 await：resume() 必須在手勢內呼叫，結果由 start() 與 onstatechange 處理。
+    Promise.resolve(context.resume?.()).catch(() => {});
+    return context;
+  }
+
   async start({ captureMicrophone = true } = {}) {
     if (this.running) return;
     if (captureMicrophone && !navigator.mediaDevices?.getUserMedia) throw new Error("此瀏覽器不支援麥克風擷取。");
-    const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AudioContextClass) throw new Error("此瀏覽器不支援 Web Audio API。");
+    if (!this.context && !(globalThis.AudioContext || globalThis.webkitAudioContext)) {
+      throw new Error("此瀏覽器不支援 Web Audio API。");
+    }
 
     const generation = ++this.startGeneration;
-    const context = new AudioContextClass({ latencyHint: "interactive" });
-    this.context = context;
+    const context = this.prepare();
     const assertCurrent = () => {
       if (generation !== this.startGeneration) throw new DOMException("Audio start cancelled", "AbortError");
     };
@@ -40,15 +65,7 @@ export class BrowserAudioEngine {
     this.outputGain.connect(this.analyser);
     this.analyser.connect(this.context.destination);
     if (captureMicrophone) {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: false,
-      });
+      const stream = await navigator.mediaDevices.getUserMedia(MICROPHONE_CONSTRAINTS);
       if (generation !== this.startGeneration) {
         stream.getTracks().forEach((track) => track.stop());
         assertCurrent();
@@ -73,6 +90,41 @@ export class BrowserAudioEngine {
     }
     this.nextPlayTime = this.context.currentTime;
     this.running = true;
+  }
+
+  // 切換 App 或來電後 AudioContext 可能是 suspended / interrupted；回傳目前是否為 running。
+  async resume() {
+    const context = this.context;
+    if (!context || context.state === "closed") return false;
+    if (context.state !== "running") {
+      try { await context.resume(); } catch { /* 仍會由 onstatechange 回報狀態。 */ }
+    }
+    return context.state === "running";
+  }
+
+  get contextState() { return this.context?.state || "closed"; }
+
+  microphoneEnded() {
+    if (!this.running || !this.processor) return false;
+    const [track] = this.stream?.getAudioTracks?.() || [];
+    return !track || track.readyState === "ended";
+  }
+
+  // 麥克風 track 在背景被系統結束後重新取得，沿用原本的 AudioWorklet。
+  async reacquireMicrophone() {
+    if (!this.running || !this.context || !this.processor) return false;
+    const generation = this.startGeneration;
+    const stream = await navigator.mediaDevices.getUserMedia(MICROPHONE_CONSTRAINTS);
+    if (generation !== this.startGeneration || !this.context) {
+      stream.getTracks().forEach((track) => track.stop());
+      return false;
+    }
+    try { this.source?.disconnect(); } catch { /* Already disconnected. */ }
+    this.stream?.getTracks().forEach((track) => track.stop());
+    this.stream = stream;
+    this.source = this.context.createMediaStreamSource(stream);
+    this.source.connect(this.processor);
+    return true;
   }
 
   capture(floatSamples) {
@@ -142,6 +194,7 @@ export class BrowserAudioEngine {
     try { this.analyser?.disconnect(); } catch { /* Already disconnected. */ }
     this.stream?.getTracks().forEach((track) => track.stop());
     const context = this.context;
+    if (context) context.onstatechange = null;
     this.context = null;
     this.stream = null;
     this.source = null;

@@ -550,6 +550,21 @@ export class LiveSession {
     this.connect(false);
   }
 
+  // 回到前景或網路恢復時，用既有的 resumption handle 重新連線；
+  // 連線仍正常且未 force 時不動作。回傳是否真的開始重連。
+  resume({ force = false } = {}) {
+    if (this.stopped) return false;
+    if (!force && this.ready && this.socket?.readyState === WebSocket.OPEN) return false;
+    clearTimeout(this.reconnectTimer);
+    const stale = this.socket;
+    this.socket = null;
+    this.ready = false;
+    try { stale?.close(1000, "resume session"); } catch { /* Already closed. */ }
+    this.failures = 0;
+    this.connect(true);
+    return true;
+  }
+
   stop(notify = true) {
     this.stopped = true;
     this.runId += 1;
