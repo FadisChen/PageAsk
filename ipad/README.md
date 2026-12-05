@@ -1,8 +1,83 @@
 # PageAsk iPad 版規劃（PWA ＋ 捷徑／Userscript）
 
 > 詳細實作規格見 [IMPLEMENTATION.md](IMPLEMENTATION.md)。目標裝置：iPad mini 5。
-> 目標：在 iPad mini 上自用、零開發與部署費用。目前只有規劃，尚未實作或實機測試。
+> 目標：在 iPad mini 上自用、零開發與部署費用。程式已全部實作並通過自動測試與 Playwright（iPad 模擬）驗證，**尚未在實機測試**，請依 §0 的清單驗收。
 > 「免費」只指開發、部署、安裝不用錢；Gemini、Tavily、Google Maps 的 API 用量另計。
+
+## 0. 實作狀態、建置與安裝
+
+### 實作狀態
+
+| 階段 | 內容 | 狀態 |
+| --- | --- | --- |
+| A 基礎 | 儲存抽象化（IndexedDB／memory backend）、`ipad/` 的 Vite、manifest、Service Worker、圖示、Pages workflow、build 測試 | 完成 |
+| B 主程式 | `ipad/app.js`（Luna、對談、記憶、歷史）、`lifecycle.js`（Wake Lock、前後景、草稿）、audio 調整、版面、截圖上傳、前後鏡頭、CORS 錯誤說明 | 完成 |
+| C 來源與備份 | 貼上閱讀來源（`source-bridge.js`）、網址來源（`url-source.js`）、捷徑（`shortcuts/`）、Userscript（`userscript/`）、備份匯出／匯入（`backup.js`） | 完成 |
+| 實機驗證 | Phase 0 與下方清單 | **待辦** |
+| Phase 4 延伸 | App 內收藏、待讀清單、Tavily／Places 轉發 Worker | 暫不實作（見 IMPLEMENTATION.md §16） |
+
+### 本機建置與預覽
+
+```bash
+npm ci
+npm test                 # 含 tests/ipad-*.test.mjs
+npm run build:ipad       # 輸出到 ipad/dist（含 sw.js、Luna 與 pdf.js，不含 sha.vrm）
+npx vite preview --config ipad/vite.config.js   # 或：python3 -m http.server -d ipad/dist 4173
+```
+
+Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `npm run build` 不受影響。
+
+### 部署
+
+- GitHub Pages 的 Source 已設為「GitHub Actions」。**合併到 `main` 後**由 `.github/workflows/ipad-pages.yml` 自動測試、建置並部署。
+- 網址：https://fadischen.github.io/PageAsk/
+- 更新後，PWA 偵測到新的 Service Worker 且不在對談中，會顯示「已更新，重新載入」提示列。
+- 建議到 Google Cloud 為 Gemini API key 設定 HTTP referrer 限制（綁定上述網域）。
+
+### 安裝到 iPad
+
+1. 用 **Safari** 開啟上面的網址。
+2. 點「分享」→「加入主畫面」→ 加入。之後從主畫面圖示開啟（standalone）。
+3. 開啟「設定」（⚙）→ 輸入 Gemini API key →「測試並儲存」。
+4. 選配：建立[「傳給 PageAsk」捷徑](shortcuts/README.md)，或安裝 [Userscript](userscript/README.md)，用來把網頁內容複製到剪貼簿，再在 PageAsk 按「貼上閱讀來源」。
+
+### 來源與備份入口
+
+- **貼上閱讀來源**：讀取剪貼簿（捷徑／Userscript 的 JSON、單一網址或純文字），先顯示預覽再套用；剪貼簿讀取失敗時改為手動貼上。
+- **輸入網址**：用輔助模型的 `url_context` 讀取公開網頁（可取消）。
+- **備份**：設定 → 備份，匯出（不含／含 API key）與匯入（對談中無法匯入；備份中沒有 key 時保留現有 key）。
+
+### 實機測試清單（iPad mini 5）
+
+安裝與外觀
+- [ ] 加入主畫面後以 standalone 模式開啟，狀態列與 safe-area 正常，離線時仍能開啟 App 外殼
+- [ ] 直向、橫向與 Split View（窄寬度）版面正常，沒有水平捲軸，觸控目標好按
+- [ ] 螢幕鍵盤出現時（visualViewport）輸入列被抬到鍵盤上方；設定、網址、貼上等 `<dialog>` 在鍵盤開啟時仍置中可操作
+- [ ] 長時間使用的發熱與 Luna 的流暢度
+
+音訊與對談
+- [ ] 在「開始對談」點擊中建立並 resume `AudioContext`，有聲音輸出（48 kHz 收音與重取樣）
+- [ ] Gemini Live 語音往返、插話、字幕、純文字模式
+- [ ] 來電或 Siri 之後 `AudioContext` 進入 `interrupted`，回到 App 能恢復（必要時點一下畫面）
+- [ ] 切到背景再回來，麥克風 track 已 `ended` 時能重新取得
+- [ ] 背景超過 8 秒再回到前景，自動以 resumption handle 重連並顯示「重新連線中」
+- [ ] Wake Lock 有效（對談中螢幕不鎖定）；不支援時設定頁有提示
+- [ ] 異常結束後重開，顯示逐字稿草稿復原提示列（保存／捨棄）
+
+視覺輸入
+- [ ] 前、後鏡頭切換（rear camera）可用
+- [ ] `getDisplayMedia` 是否存在（沒有時「分享畫面」按鈕應隱藏）
+- [ ] 上傳截圖（`OffscreenCanvas.convertToBlob` 或退回的縮圖流程）能縮圖並讓 Luna 回應
+
+外部服務
+- [ ] Tavily 搜尋、Google Places 是否被 CORS 擋下（被擋時應顯示 CORS 說明）
+- [ ] 輸入網址（`url_context`）能讀取公開網頁；讀不到時顯示明確錯誤
+
+來源與備份
+- [ ] 「貼上閱讀來源」：iPadOS 跳出「貼上」確認，點允許後出現預覽；拒絕時退回手動貼上對話框
+- [ ] 捷徑流程：Safari → 分享 →「傳給 PageAsk」（整頁與反白文字兩種），第一次允許網站存取，貼上後內容正確
+- [ ] Userscript 流程：浮動按鈕可拖曳；整頁、反白文字、選取區塊（擴大／縮小／確認／取消）；剪貼簿寫入成功並顯示 toast
+- [ ] 備份：匯出走分享表單可「儲存到檔案」（或 `<a download>`）；在另一份資料（或清除網站資料後）匯入還原
 
 ## 1. 方案
 

@@ -61,7 +61,10 @@ import { mergePartial } from "../js/transcript.js";
 import { describeCorsError, isLikelyCorsError, withCorsMessage } from "./cors.js";
 import { imageFileToJpegBytes } from "./image-frame.js";
 import { buildTranscriptDraft, createDraftStore, createLifecycle, draftToHistoryInput } from "./lifecycle.js";
+import { backupFilename, createBackup, downloadBackup, mergeImportedSettings, parseBackup } from "./backup.js";
 import { cleanIpadSettings, loadAppSettings, saveAppSettings } from "./settings.js";
+import { parseClipboardSource } from "./source-bridge.js";
+import { fetchUrlSource } from "./url-source.js";
 
 if (globalThis.pdfjsLib?.GlobalWorkerOptions) {
   globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.js", document.baseURI).href;
@@ -137,7 +140,9 @@ const elements = Object.fromEntries([
   "sourceLink", "sourceWarning", "pasteSourceButton", "urlSourceButton", "uploadButton", "fileInput", "clearSourceButton",
   "pasteDialog", "pasteForm", "pasteTextarea", "pasteCloseButton", "pasteCancelButton", "pasteApplyButton",
   "urlDialog", "urlForm", "urlInput", "urlStatus", "urlCloseButton", "urlCancelButton", "urlApplyButton",
-  "backupSection", "backupActions",
+  "backupSection", "backupActions", "exportBackupButton", "exportBackupKeysButton", "importBackupButton", "backupFileInput",
+  "previewDialog", "previewCloseButton", "previewKind", "previewTitle", "previewStats", "previewText", "previewLink", "previewWarning",
+  "previewCancelButton", "previewApplyButton",
   "storageWarningBar", "recoveryBar", "recoverSaveButton", "recoverDiscardButton", "updateBar", "reloadButton",
   "conversationHeading", "connectionPill", "connectionText", "voiceStage", "levelBar", "trueManAvatarCanvas", "avatarFallback",
   "sourceDetailsButton", "sourceSummaryTitle", "sourceDialog", "sourceCloseButton",
@@ -270,6 +275,17 @@ for (const [button, dialog] of [
   [elements.pasteCloseButton, elements.pasteDialog], [elements.pasteCancelButton, elements.pasteDialog],
   [elements.urlCloseButton, elements.urlDialog], [elements.urlCancelButton, elements.urlDialog],
 ]) button.addEventListener("click", () => dialog.close());
+elements.urlDialog.addEventListener("close", () => urlAbort?.abort());
+elements.previewCloseButton.addEventListener("click", () => elements.previewDialog.close());
+elements.previewCancelButton.addEventListener("click", () => elements.previewDialog.close());
+elements.previewApplyButton.addEventListener("click", () => {
+  previewDecision = true;
+  elements.previewDialog.close();
+});
+elements.exportBackupButton.addEventListener("click", () => exportBackup(false));
+elements.exportBackupKeysButton.addEventListener("click", () => exportBackup(true));
+elements.importBackupButton.addEventListener("click", startBackupImport);
+elements.backupFileInput.addEventListener("change", handleBackupFile);
 elements.clearSourceButton.addEventListener("click", clearCurrentSource);
 elements.uploadButton.addEventListener("click", () => elements.fileInput.click());
 elements.fileInput.addEventListener("change", handleFileUpload);
@@ -308,7 +324,7 @@ elements.transcript.addEventListener("scroll", () => {
   followTranscript = elements.transcript.scrollHeight - elements.transcript.clientHeight - elements.transcript.scrollTop < 32;
   elements.latestTranscriptButton.classList.toggle("is-hidden", followTranscript);
 });
-for (const dialog of [elements.sourceDialog, elements.transcriptDialog, elements.pasteDialog, elements.urlDialog]) {
+for (const dialog of [elements.sourceDialog, elements.transcriptDialog, elements.pasteDialog, elements.urlDialog, elements.previewDialog]) {
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
 }
 
@@ -452,15 +468,33 @@ async function applyNewSource(input, label = "來源") {
   return source;
 }
 
-// ---- STEP C 掛勾點：貼上來源與網址來源 -------------------------------------------------
-// TODO(step C)：「貼上閱讀來源」按鈕。要在這個 click handler 的同步段落呼叫
-//   navigator.clipboard.readText()（iPadOS 會跳出「貼上」確認），成功就交給 handlePastedText(text)；
-//   讀取失敗或不支援（capabilities.clipboardRead）才開啟 pasteDialog 讓使用者手動貼上。
-//   解析請用 ipad/source-bridge.js 的 parseClipboardSource，並依 spec §7 先顯示預覽再套用。
+// ---- 來源：貼上、網址、備份 -----------------------------------------------------------------
+let urlAbort = null;
+let previewDecision = false;
+
+function openPasteDialog() {
+  elements.pasteTextarea.value = "";
+  if (!elements.pasteDialog.open) elements.pasteDialog.showModal();
+}
+
+// iPadOS 要求 readText() 在點擊事件的同步段落中呼叫（並會跳出「貼上」確認），所以這裡不能有任何 await。
 function pasteReadingSource() {
   if (state.ending || state.memoryProcessing) return;
-  elements.pasteTextarea.value = "";
-  elements.pasteDialog.showModal();
+  if (!capabilities.clipboardRead) return openPasteDialog();
+  let pending;
+  try {
+    pending = navigator.clipboard.readText();
+  } catch {
+    return openPasteDialog();
+  }
+  pending.then(
+    (text) => {
+      if (text.trim()) return handlePastedText(text);
+      toast("剪貼簿是空的，請先用捷徑或 Userscript 複製網頁內容，或在這裡手動貼上。", true);
+      openPasteDialog();
+    },
+    () => openPasteDialog(),
+  ).catch((error) => toast(error.message, true));
 }
 
 async function submitPasteDialog(event) {
@@ -471,38 +505,153 @@ async function submitPasteDialog(event) {
   await handlePastedText(text);
 }
 
-// TODO(step C)：用 parseClipboardSource(text) 判斷 source／url／text／empty；
-//   source 與 text 以 applyNewSource(input, label) 套用，url 轉給 handleSourceUrl。
 async function handlePastedText(text) {
-  void text;
-  toast("貼上來源功能尚未啟用。", true);
+  const parsed = parseClipboardSource(text);
+  try {
+    if (parsed.type === "empty") return toast("沒有可用的內容。", true);
+    if (parsed.type === "url") return await handleSourceUrl(parsed.url);
+    await previewAndApplySource(parsed.input, parsed.type === "source" ? "網頁" : "貼上的文字");
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
-// TODO(step C)：「輸入網址」按鈕。對話框與狀態列已備好（urlDialog、urlInput、urlStatus、urlApplyButton）。
+// 先顯示標題、網址、字數與 token 估計，使用者按「使用這份來源」才套用。
+async function previewAndApplySource(input, label) {
+  const source = createActiveSource(input); // 沒有文字或類型不支援時在這裡丟出錯誤
+  renderSourcePreview(source);
+  previewDecision = false;
+  elements.previewDialog.showModal();
+  await new Promise((resolve) => elements.previewDialog.addEventListener("close", resolve, { once: true }));
+  if (!previewDecision) return null;
+  return applyNewSource(input, label);
+}
+
+function renderSourcePreview(source) {
+  const kindLabels = { "web-selection": "網頁反白", "web-block": "網頁區塊", "web-page": "網頁全文" };
+  elements.previewKind.textContent = kindLabels[source.kind] || "參考來源";
+  elements.previewTitle.textContent = source.title;
+  elements.previewStats.textContent = `${source.retainedChars.toLocaleString()} 字 · 約 ${source.retainedTokens.toLocaleString()} tokens${source.truncated ? " · 已截斷" : ""}`;
+  elements.previewText.textContent = excerpt(source.text, 220);
+  if (source.url) {
+    elements.previewLink.href = source.url;
+    elements.previewLink.classList.remove("is-hidden");
+  } else {
+    elements.previewLink.removeAttribute("href");
+    elements.previewLink.classList.add("is-hidden");
+  }
+  if (source.truncated) {
+    elements.previewWarning.textContent = `原始內容約 ${source.originalTokens.toLocaleString()} tokens，超出 Live 來源上限，只會保留前 ${source.retainedTokens.toLocaleString()} tokens。`;
+  } else if (source.tokenWarning) {
+    elements.previewWarning.textContent = `來源約 ${source.retainedTokens.toLocaleString()} tokens，已接近 Live 對談建議上限。`;
+  }
+  elements.previewWarning.classList.toggle("is-hidden", !(source.truncated || source.tokenWarning));
+}
+
 function openUrlSourceDialog() {
   if (state.ending || state.memoryProcessing) return;
   elements.urlInput.value = "";
-  elements.urlStatus.textContent = "";
+  showUrlStatus("");
+  setUrlBusy(false);
   elements.urlDialog.showModal();
+}
+
+function showUrlStatus(message, isError = false) {
+  elements.urlStatus.textContent = message;
+  elements.urlStatus.className = `test-status${isError ? " is-error" : ""}`;
+}
+
+function setUrlBusy(busy) {
+  elements.urlApplyButton.disabled = busy;
+  elements.urlInput.disabled = busy;
+  elements.urlApplyButton.textContent = busy ? "讀取中…" : "讀取";
 }
 
 async function submitUrlDialog(event) {
   event.preventDefault();
   const url = elements.urlInput.value.trim();
   if (!/^https?:\/\/\S+$/i.test(url)) {
-    elements.urlStatus.textContent = "請輸入以 http:// 或 https:// 開頭的網址。";
-    elements.urlStatus.className = "test-status is-error";
-    return;
+    return showUrlStatus("請輸入以 http:// 或 https:// 開頭的網址。", true);
   }
-  elements.urlDialog.close();
   await handleSourceUrl(url);
 }
 
-// TODO(step C)：呼叫 ipad/url-source.js 的 fetchUrlSource(url, { apiKey, model })，
-//   成功後 applyNewSource({ kind: "web-page", title, url, text }, "網頁")；CORS 或讀取失敗時 toast 說明。
+// 由輔助模型用 url_context 讀取；對話框維持開啟以顯示進度，「取消」或關閉對話框會中止請求。
 async function handleSourceUrl(url) {
-  void url;
-  toast("網址來源功能尚未啟用。", true);
+  if (urlAbort) return;
+  if (!state.settings.apiKey) {
+    toast("請先輸入 Gemini API key。", true);
+    if (elements.urlDialog.open) elements.urlDialog.close();
+    return openSettings();
+  }
+  elements.urlInput.value = url;
+  if (!elements.urlDialog.open) elements.urlDialog.showModal();
+  const controller = new AbortController();
+  urlAbort = controller;
+  setUrlBusy(true);
+  showUrlStatus("正在請輔助模型讀取網頁，可能需要 10–30 秒…");
+  try {
+    const page = await fetchUrlSource(url, {
+      apiKey: state.settings.apiKey,
+      model: state.settings.auxiliaryModel,
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) return;
+    elements.urlDialog.close();
+    await applyNewSource({ kind: "web-page", title: page.title || new URL(url).hostname, url: page.url, text: page.text }, "網頁");
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") return;
+    showUrlStatus(ipadErrorMessage(error), true);
+  } finally {
+    if (urlAbort === controller) urlAbort = null;
+    setUrlBusy(false);
+  }
+}
+
+// ---- 備份 -----------------------------------------------------------------------------------
+function backupBlocked() {
+  if (state.started || state.ending || state.memoryProcessing) {
+    toast("對談或記憶整理進行中，請先結束後再匯入。", true);
+    return true;
+  }
+  return false;
+}
+
+async function exportBackup(includeKeys) {
+  if (includeKeys && !confirm("備份檔會以明文包含 API key，請妥善保管，不要分享給他人。確定要匯出嗎？")) return;
+  try {
+    const backup = createBackup({ settings: state.settings, memories: state.memories, history: state.history }, { includeKeys });
+    const result = await downloadBackup(backup, backupFilename(new Date(), { includeKeys }));
+    if (result !== "cancelled") toast(result === "shared" ? "已開啟分享表單，可選「儲存到檔案」。" : "備份檔已下載。");
+  } catch (error) {
+    toast(`匯出失敗：${error.message}`, true);
+  }
+}
+
+function startBackupImport() {
+  if (backupBlocked()) return;
+  elements.backupFileInput.click();
+}
+
+async function handleBackupFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file || backupBlocked()) return;
+  try {
+    const parsed = parseBackup(await file.text());
+    const summary = `${parsed.memories.length} 條記憶、${parsed.history.length} 筆歷史紀錄`;
+    if (!confirm(`即將匯入備份（${summary}），並取代目前的設定、記憶與歷史紀錄。備份中沒有 API key 時會保留目前的 key。確定要匯入嗎？`)) return;
+    state.settings = await saveAppSettings(mergeImportedSettings(state.settings, parsed.settings), storageBackend);
+    state.memories = await saveMemories(parsed.memories);
+    state.history = await saveHistory(parsed.history);
+    void lifecycle.refresh();
+    renderAll();
+    renderHistoryList();
+    await openSettings(); // 以匯入後的值重新填入設定表單與記憶清單
+    toast(`已匯入備份（${summary}）。`);
+  } catch (error) {
+    toast(`匯入失敗：${error.message}`, true);
+  }
 }
 
 // 注意：Safari 要求 AudioContext 在點擊的同步呼叫鏈中建立並 resume，

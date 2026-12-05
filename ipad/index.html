@@ -151,7 +151,7 @@
     </article>
   </dialog>
 
-  <!-- STEP C：「貼上閱讀來源」讀取剪貼簿失敗時的手動貼上對話框；pasteApplyButton 由 ipad/source-bridge.js 接手。 -->
+  <!-- 「貼上閱讀來源」讀取剪貼簿失敗時的手動貼上對話框。 -->
   <dialog class="settings-dialog" id="pasteDialog" aria-labelledby="pasteDialogTitle">
     <form method="dialog" id="pasteForm">
       <header class="dialog-header"><div><p class="eyebrow">PAGEASK · SOURCE</p><h2 id="pasteDialogTitle">貼上閱讀來源</h2></div><button class="dialog-close" id="pasteCloseButton" type="button" aria-label="關閉">×</button></header>
@@ -168,9 +168,9 @@
     </form>
   </dialog>
 
-  <!-- STEP C：「輸入網址」對話框；urlApplyButton 由 ipad/url-source.js 接手。 -->
+  <!-- 「輸入網址」對話框：由輔助模型以 url_context 讀取。 -->
   <dialog class="settings-dialog" id="urlDialog" aria-labelledby="urlDialogTitle">
-    <form method="dialog" id="urlForm">
+    <form method="dialog" id="urlForm" novalidate>
       <header class="dialog-header"><div><p class="eyebrow">PAGEASK · SOURCE</p><h2 id="urlDialogTitle">輸入網址</h2></div><button class="dialog-close" id="urlCloseButton" type="button" aria-label="關閉">×</button></header>
       <div class="dialog-body">
         <div class="dialog-field">
@@ -185,6 +185,23 @@
         <button class="button button-primary" id="urlApplyButton" type="submit">讀取</button>
       </footer>
     </form>
+  </dialog>
+
+  <!-- 套用新來源前的預覽。 -->
+  <dialog class="settings-dialog source-dialog" id="previewDialog" aria-labelledby="previewTitle">
+    <header class="dialog-header"><h2>確認來源</h2><button class="dialog-close" id="previewCloseButton" type="button" aria-label="關閉預覽">×</button></header>
+    <article class="source-card">
+      <p class="source-kicker" id="previewKind"></p>
+      <h3 id="previewTitle"></h3>
+      <p class="test-status" id="previewStats"></p>
+      <p class="source-preview" id="previewText"></p>
+      <a class="source-link is-hidden" id="previewLink" target="_blank" rel="noopener">開啟原始網頁 ↗</a>
+      <p class="source-warning is-hidden" id="previewWarning"></p>
+    </article>
+    <footer class="dialog-footer">
+      <button class="button button-secondary" id="previewCancelButton" type="button">取消</button>
+      <button class="button button-primary" id="previewApplyButton" type="button">使用這份來源</button>
+    </footer>
   </dialog>
 
   <dialog class="settings-dialog transcript-dialog" id="transcriptDialog" aria-labelledby="transcriptDialogTitle">
@@ -321,13 +338,18 @@
           </div>
         </section>
 
-        <!-- STEP C：備份區塊（匯出不含 key／含 key／匯入）由 ipad/backup.js 填入 #backupActions，完成後移除 is-hidden。 -->
-        <section class="dialog-section is-hidden" id="backupSection" aria-labelledby="backupSettingsTitle">
+        <section class="dialog-section" id="backupSection" aria-labelledby="backupSettingsTitle">
           <div class="dialog-section-heading">
             <span>BACKUP · 04</span>
             <h3 id="backupSettingsTitle">備份</h3>
           </div>
-          <div class="backup-actions" id="backupActions"></div>
+          <p class="test-status">匯出設定、長期記憶與歷史紀錄為 JSON 檔，可存到「檔案」App。匯入會取代目前的資料，對談中無法匯入。</p>
+          <div class="backup-actions" id="backupActions">
+            <button class="button button-secondary" id="exportBackupButton" type="button">匯出（不含 API key）</button>
+            <button class="button button-secondary" id="exportBackupKeysButton" type="button">匯出（含 API key）</button>
+            <button class="button button-secondary" id="importBackupButton" type="button">匯入</button>
+            <input id="backupFileInput" type="file" accept=".json,application/json" hidden>
+          </div>
         </section>
 
         <div class="dialog-test-row">
