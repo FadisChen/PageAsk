@@ -80,3 +80,26 @@ test("service worker precaches the shell and every built file", async () => {
   assert.ok(files.some((file) => /^\.\/assets\/.*\.js$/.test(file)));
   assert.doesNotMatch(worker, /__CACHE_NAME__|__PRECACHE__/);
 });
+
+test("ipad app shell has the Luna-only markup and no extension-only controls", async () => {
+  const html = await readFile(resolve(dist, "index.html"), "utf8");
+  assert.match(html, /<script src="vendor\/pdf\.min\.js"><\/script>/);
+  assert.match(html, /rel="stylesheet"[^>]*href="[^"]*\.css"/);
+  for (const id of ["pasteSourceButton", "urlSourceButton", "uploadButton", "clearSourceButton", "cameraFlipButton", "screenshotButton", "screenShareButton", "settingsKeepAwake"]) {
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+  for (const id of ["avatarCanvas", "settingsTrueManMode", "enableBrowserToolsButton", "pickBlockButton", "pageButton", "toolConfirmation"]) {
+    assert.doesNotMatch(html, new RegExp(`id="${id}"`), id);
+  }
+  assert.match(html, /user-scalable|viewport-fit=cover/);
+});
+
+test("ipad bundle ships the app code but none of the extension-only modules", async () => {
+  const files = await listFiles(dist);
+  const bundles = files.filter((file) => file.includes(`${sep}assets${sep}`) && file.endsWith(".js"));
+  const code = (await Promise.all(bundles.map((file) => readFile(file, "utf8")))).join("\n");
+  assert.match(code, /avatars\/luna\//);
+  assert.match(code, /pageAskTranscriptDraft/);
+  assert.match(code, /serviceWorker/);
+  assert.doesNotMatch(code, /EXECUTE_BROWSER_TOOL|BLOCK_PICK_CANCELLED|sha\.vrm|chrome:\/\/settings/);
+});
