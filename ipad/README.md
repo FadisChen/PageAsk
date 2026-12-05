@@ -1,99 +1,132 @@
-# PageAsk iPad 版（PWA）規劃
+# PageAsk iPad 版規劃（PWA ＋ 捷徑／Userscript）
 
-> 目標：在 iPad mini 上自用、零費用。本資料夾目前只有規劃，尚未實作。
+> 目標：在 iPad mini 上自用、零開發與部署費用。目前只有規劃，尚未實作或實機測試。
+> 「免費」只指開發、部署、安裝不用錢；Gemini、Tavily、Google Maps 的 API 用量另計。
 
-## 1. 開發方式選擇
+## 1. 方案
 
-| 方案 | 費用 | 需要 Mac | 有效期限 | 結論 |
-| --- | --- | --- | --- | --- |
-| **PWA（網頁 App，加入主畫面）** | 免費 | 否 | 永久 | ✅ 採用 |
-| Safari Web Extension | 自簽免費但 7 天過期；上架需 US$99/年 | 是（Xcode） | 7 天 | ❌ |
-| 原生 App / Capacitor 包殼 | 同上 | 是 | 7 天 | ❌ |
+| 角色 | 技術 | 負責 |
+| --- | --- | --- |
+| 主程式 | **PWA**（Safari「加入主畫面」），GitHub Pages 託管 | Gemini Live 對談、Luna、字幕、記憶、歷史紀錄、檔案來源、鏡頭 |
+| 網頁來源（第一版） | **iOS 捷徑**（Safari 分享選單 →「在網頁上執行 JavaScript」） | 擷取整頁正文或反白文字 → 剪貼簿 |
+| 網頁來源（進階，選配） | **Userscript**（App Store 免費的 Userscripts 擴充功能） | 浮動按鈕、觸控選取網頁區塊 → 剪貼簿 |
+| 備援來源 | 在 PWA 內貼上網址 → 輔助模型用 Gemini `url_context` 抓取 | 不需登入的公開網頁 |
 
-採用 PWA 的理由：
+捷徑和 Userscript 都把來源複製到剪貼簿，PWA 只要提供一個「貼上閱讀來源」按鈕就能接收，兩者不需要互相溝通。
 
-- iPadOS Safari 支援 PWA 必要的 API：WebSocket、`getUserMedia`（麥克風、鏡頭）、AudioWorklet、WebGL、IndexedDB、Service Worker、Geolocation。
-- Gemini Live、Tavily、Places 都由瀏覽器端直接呼叫，**不需要後端**，用靜態網站託管就夠了。
-- 現有 `js/` 模組幾乎不依賴 Chrome：只有 `js/storage.js` 和 `sidepanel.js` 用到 `chrome.*`，可以直接共用。
-- 託管：本 repo 是公開 repo，用 **GitHub Pages**（免費），由 GitHub Actions 自動部署。網站本身不含任何金鑰，API key 只存在 iPad 本機。
+不採用：
 
-## 2. 功能取捨
+- Safari Web Extension、原生 App、Capacitor：沒有付費開發者帳號，每 7 天就要用 Mac 重新簽署。
+- Orion 瀏覽器：WebExtension 支援仍屬實驗性，PageAsk 的核心是長時間語音與 Avatar，風險過高。
+- 獨立 repo：維持同一個 repo，`js/` 核心共用，`ipad/` 作為另一個 build target。
 
-### 移除（iPad 上做不到）
+## 2. 功能對照
+
+### 保留（沿用 `js/` 共用模組）
+
+- Gemini Live 語音、VAD、插話、字幕、純文字模式、session resumption
+- **Luna 真人 2D Avatar**：表情、嘴型、眨眼、`play_avatar_gesture`（Luna 會以點頭和前傾呈現）
+- 陪伴模式、人格設定、長期記憶與會後整理
+- 歷史紀錄：搜尋、釘選、匯出 Markdown
+- 檔案來源：PDF、TXT、MD、CSV、JSON，從「檔案」App 選取
+- YouTube 分析（輔助模型，走 Gemini REST）
+- 鏡頭：新增前、後鏡頭切換；proactive video 只在有即時影像時才能開啟
+
+### 移除
 
 | 功能 | 原因 |
 | --- | --- |
-| 瀏覽器工具（分頁、歷史紀錄、書籤、Reading List、下載） | PWA 無法存取 Safari 的瀏覽器資料 |
-| 讀取目前網頁、選取網頁區塊、右鍵反白選單 | 沒有 extension 的注入權限，也沒有 content script |
-| 分享畫面（分頁、視窗、螢幕） | iPadOS Safari 不支援 `getDisplayMedia` |
-| `chrome.permissions` 選用權限流程、`chrome://settings` 連結 | 改用系統權限提示＋說明文字 |
+| **VRM 3D Avatar** | 只需要 Luna。iPad 版的 bundle 不包含 three.js、`@pixiv/three-vrm` 和 `sha.vrm`（約 3.2 MB），設定頁也拿掉「真人模式」切換 |
+| 瀏覽器工具：分頁、歷史紀錄、書籤、Reading List、下載 | PWA 無法存取 Safari 的資料 |
+| Chrome side panel、右鍵選單、`chrome.permissions` 流程 | Chrome 專屬功能 |
 
-### 調整（用替代做法）
+### 調整
 
 | 原功能 | iPad 版做法 |
 | --- | --- |
-| Side panel 工作區 | 全螢幕 PWA；可搭配 Safari 使用 Split View／Slide Over 並排 |
-| 讀取目前網頁 | ① 貼上網址 → 輔助模型以 Gemini `url_context` 工具抓取並整理成來源<br>② 貼上文字（剪貼簿）<br>③（選用）iOS 捷徑：在 Safari 分享選單「取得網頁內容」→ 複製 → 開啟 PageAsk 後自動貼上 |
-| 本機檔案來源 | 保留：`<input type="file">` 可從「檔案」App 或 iCloud Drive 選取 PDF、TXT、MD、CSV、JSON |
-| 鏡頭 | 保留，並新增前、後鏡頭切換（`facingMode`） |
-| `chrome.storage.local` | 改用 IndexedDB，並呼叫 `navigator.storage.persist()` |
-| `chrome.storage.session` | 改用 `sessionStorage` 或只放在記憶體 |
-| `chrome.runtime.getURL` | 改成相對路徑（`./avatars/...`、`./vendor/...`） |
-| 資料備份 | 新增「匯出／匯入 JSON」（設定、記憶、歷史），避免 Safari 清除網站資料後遺失 |
-| Avatar | 預設改用 Luna 2D（較省電、省記憶體）；VRM 保留但限制 `devicePixelRatio ≤ 2`、降低幀率 |
-| 螢幕休眠 | 對談中使用 Screen Wake Lock API；不支援時提示使用者關閉自動鎖定 |
+| 讀取目前網頁、反白文字 | 用捷徑擷取 → 剪貼簿 → 在 PWA 按「貼上閱讀來源」 |
+| 網頁區塊選取 | 用 Userscript：點一下選取元素，再用「擴大／縮小」按鈕沿著 DOM 父子節點調整範圍，最後確認 |
+| 分享畫面 | 偵測 `getDisplayMedia`，支援時才顯示按鈕；另外新增「上傳截圖」作為穩定的替代方案 |
+| Tavily、Google Maps | 先實測 CORS。如果被擋，用 Cloudflare Workers 免費額度做簡單轉發（key 由前端帶入，Worker 不保存）；Maps 預設關閉 |
+| 儲存 | 設定、記憶、歷史紀錄改存 IndexedDB（歷史紀錄上限 8 MiB，不適合 localStorage）；目前來源只放在記憶體；靜態資產用 Service Worker 快取 |
+| 備份 | 新增 JSON 匯出、匯入（設定、記憶、歷史紀錄） |
+| 版面 | 全螢幕工作區，可以和 Safari 分割畫面並排；處理觸控、safe-area、螢幕小鍵盤遮擋 |
 
-### iPad 平台限制（需要接受）
+### 新增（選配，Phase 4）
 
-- **背景執行**：切到其他 App 或鎖定螢幕後，麥克風與 WebSocket 會暫停。回到前景時用既有的 session resumption 重連，並在 UI 顯示「已暫停」。
-- **音訊需要使用者手勢**：`AudioContext` 必須在點擊「開始」的事件中建立或 `resume()`。另外要處理 iOS 的 `interrupted` 狀態（例如來電、Siri）。
-- **取樣率**：iOS 常強制使用 48 kHz。`audio.js` 已經會 resample 到 16 kHz，需要在實機上確認播放端的 24 kHz 音訊也正常。
-- **CORS（待驗證）**：Tavily、Places API (New) 的 REST 端點能否從瀏覽器直接呼叫，必須在 Phase 0 測試。若被擋，iPad 版先停用該工具（不加後端，維持免費）。
-- **API key 安全**：key 以明文存在該網域的 IndexedDB。只適合個人裝置，建議在 Google Cloud 為 key 設定 HTTP referrer 限制（綁定 Pages 網域）。
-- **儲存清除**：加入主畫面的 PWA 不適用 Safari 的 7 天清除規則，但仍可能因空間不足被清除，所以需要匯出備份。
+把原本的瀏覽器工具改成 PageAsk 自己管理的 App 內工具：
 
-## 3. 架構
+| 原工具 | iPad 版 |
+| --- | --- |
+| `search_history` | `search_reading_log`：搜尋讀過的來源 |
+| `search_bookmarks`、`add_bookmark` | PageAsk 收藏 |
+| `add_to_reading_list` | PageAsk 待讀清單 |
+| `navigate_tab` | 在字幕區顯示可點擊的連結 |
+
+## 3. 平台限制（必須接受）
+
+- **只能在前景使用**：切換 App、鎖定螢幕或系統回收記憶體時，麥克風和 WebSocket 會中斷。處理方式：
+  - 監聽 `visibilitychange` 和 `pagehide`，定期存檔逐字稿
+  - 回到前景時用 session resumption 重連
+  - 對談中使用 Screen Wake Lock，避免螢幕自動鎖定
+- **音訊**：`AudioContext` 必須在點擊事件中建立或 `resume()`，也要處理來電或 Siri 造成的 `interrupted` 狀態。iOS 常使用 48 kHz，`audio.js` 已經會 resample，需實機確認。
+- **剪貼簿**：PWA 讀取剪貼簿時 iPadOS 會跳出「貼上」確認，這是正常行為。
+- **API key**：以明文存在 IndexedDB，只適合個人裝置。建議在 Google Cloud 為 key 設定 HTTP referrer 限制，綁定 Pages 網域。
+- **Gemini 免費層**：額度與資料使用條款以 Google 公告為準。
+
+## 4. 架構
 
 ```text
 PageAsk/
-├── js/                     # 共用核心（Gemini、音訊、Avatar、記憶、歷史…）
-├── js/storage.js           # 改為可替換 backend（chrome / idb）
-├── ipad/
-│   ├── README.md           # 本文件
-│   ├── index.html          # PWA 主畫面（取代 sidepanel.html）
-│   ├── app.js              # 由 sidepanel.js 移除 chrome 相依後改寫
-│   ├── platform/
-│   │   ├── storage-idb.js  # IndexedDB backend
-│   │   ├── source-url.js   # 網址 → url_context → 來源
-│   │   └── lifecycle.js    # visibilitychange、Wake Lock、音訊中斷處理
-│   ├── styles.ipad.css     # 觸控尺寸、safe-area、橫直向、鍵盤 visualViewport
-│   ├── manifest.webmanifest
-│   ├── sw.js               # 離線 app shell 快取（不快取 API）
-│   ├── icons/              # 180/192/512 圖示
-│   └── vite.config.js      # root=ipad，outDir=ipad/dist，複製 avatars、vendor
-└── .github/workflows/ipad-pages.yml  # build → GitHub Pages
+├── js/                         # 共用核心（不得新增 chrome.* 呼叫）
+│   ├── storage.js              # 改為 createStorage(backend)
+│   └── platform/
+│       ├── chrome.js           # chrome.storage backend、getURL（擴充版用）
+│       ├── web.js              # IndexedDB backend、相對路徑（iPad 版用）
+│       └── capabilities.js     # getDisplayMedia、wakeLock、clipboard 等功能偵測
+├── sidepanel.* / background.js # 擴充版，維持不變
+└── ipad/
+    ├── README.md               # 本文件
+    ├── index.html
+    ├── app.js                  # 由 sidepanel.js 精簡：只用 Luna、去掉 chrome 與瀏覽器工具
+    ├── lifecycle.js            # 前景／背景切換、Wake Lock、音訊中斷、逐字稿存檔
+    ├── source-bridge.js        # 解析剪貼簿 JSON、網址 → url_context
+    ├── styles.ipad.css
+    ├── manifest.webmanifest
+    ├── sw.js                   # 只快取 app shell 和 Luna 資產，不碰 API
+    ├── icons/
+    ├── vite.config.js          # root=ipad，outDir=ipad/dist
+    ├── shortcuts/              # 捷徑的 JavaScript 和安裝說明
+    └── userscript/pageask.user.js
 ```
 
-共用原則：
+- 新增 `npm run build:ipad`、`.github/workflows/ipad-pages.yml`，部署到 `https://fadischen.github.io/PageAsk/`。
+- 擴充版的 `npm run build`、`npm test` 行為不變。
 
-- `js/` 內的模組不得新增 `chrome.*` 呼叫。平台差異一律放在 `ipad/platform/` 或擴充版的 `background.js`。
-- `js/storage.js` 重構為 `createStorage(backend)`，擴充版傳入 chrome backend，iPad 版傳入 IndexedDB backend。既有測試必須維持通過。
-- 工具宣告依平台組合：iPad 版只提供 `search_web`、`find_place`、`analyze_youtube_video`、`set_avatar_emotion`、`play_avatar_gesture`。
+### 剪貼簿來源格式
 
-## 4. 實作階段
+`kind` 直接對應現有來源類型（`web-page`、`web-selection`、`web-block`），PWA 會沿用 `js/source.js` 的上限與清理邏輯。
+
+```json
+{
+  "type": "pageask-source",
+  "version": 1,
+  "source": { "kind": "web-page", "title": "…", "url": "https://…", "text": "…" }
+}
+```
+
+## 5. 實作階段
 
 | 階段 | 內容 | 完成條件 |
 | --- | --- | --- |
-| Phase 0 驗證 | 用最小頁面在 iPad mini 實測：Gemini Live 語音往返、AudioWorklet、48 kHz、CORS（Tavily、Places）、WebGL 效能 | 列出可用／不可用清單，更新本文件 |
-| Phase 1 骨架 | `ipad/` 的 Vite 設定、manifest、sw、GitHub Pages 部署；storage 抽象化 | iPad 可「加入主畫面」並開啟空殼 |
-| Phase 2 核心對談 | 陪伴模式：語音、文字、字幕、Luna Avatar、設定、API key 測試 | 在 iPad 上完成 10 分鐘語音對談 |
-| Phase 3 來源 | 檔案來源、貼上文字、網址 → `url_context` | 三種來源都能問答 |
-| Phase 4 延伸 | 記憶、歷史紀錄、匯出／匯入、鏡頭（前後切換）、Tavily、地圖、YouTube | 功能與擴充版對齊（扣除移除項） |
-| Phase 5 打磨 | 觸控 UI、橫直向、鍵盤遮擋、Wake Lock、前景恢復重連、VRM 效能 | 實機日常使用一週無阻塞問題 |
+| 0 驗證 | 用最小測試頁在 iPad mini 實測：Live 語音往返、AudioWorklet、48 kHz、Luna 的 WebGL 效能、Tavily／Places CORS、`getDisplayMedia` | 更新本文件的可用清單 |
+| 1 骨架 | `js/platform/`、storage 抽象化、`ipad/` 的 Vite、manifest、sw、Pages 部署 | 可以加入主畫面；擴充版測試全部通過 |
+| 2 陪伴 | 語音、文字、字幕、Luna、設定、記憶、歷史紀錄、匯出／匯入、lifecycle 處理 | 前景連續對談 10 分鐘；切換 App 回來能自動重連 |
+| 3 閱讀 | 捷徑、貼上來源、網址 → `url_context`、檔案來源 | 三種網頁來源都能問答 |
+| 4 延伸 | 鏡頭前後切換、上傳截圖、分享畫面偵測、Tavily、Maps、YouTube、App 內收藏與待讀清單、Userscript 區塊選取 | 依需求逐項完成 |
 
-## 5. 待決事項
+## 6. 待確認
 
+- [ ] iPad mini 的世代與 iPadOS 版本（影響 `getDisplayMedia`、Wake Lock 支援）
 - [ ] Tavily、Places 的 CORS 實測結果
-- [ ] VRM 在 iPad mini 上的幀率與發熱，決定是否只保留 Luna
-- [ ] 是否要做 iOS 捷徑（分享選單 → PageAsk）
-- [ ] 部署網域：`<user>.github.io/PageAsk/` 或自訂網域
+- [ ] 是否需要 Phase 4 的 App 內收藏與待讀清單
