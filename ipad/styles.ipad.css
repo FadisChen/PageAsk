@@ -1,0 +1,181 @@
+/* iPad 版覆寫：載入在 ../styles.css 之後；全部限定在 .ipad-body 之下，擴充版不受影響。 */
+:root { --keyboard-offset: 0px; }
+
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.ipad-body { height: 100dvh; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ipad-body button, .ipad-body label, .ipad-body summary, .ipad-body a { touch-action: manipulation; }
+/* 16px 以下的欄位在 iOS 上聚焦時會自動放大頁面。 */
+.ipad-body input, .ipad-body textarea, .ipad-body select { font-size: 16px !important; }
+
+/* ---- 版面：窄版單欄 --------------------------------------------------------- */
+.ipad-body .panel-shell {
+  width: 100%;
+  max-width: 860px;
+  height: 100dvh;
+  gap: 10px;
+  padding:
+    calc(10px + env(safe-area-inset-top))
+    calc(16px + env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom) + var(--keyboard-offset))
+    calc(16px + env(safe-area-inset-left));
+}
+.ipad-body .panel-shell .masthead { padding-bottom: 10px; }
+.ipad-body .panel-shell .masthead h1 { font-size: 28px; }
+.ipad-body .panel-shell .eyebrow { font-size: 10px; }
+.ipad-body .panel-shell .icon-button { width: 44px; height: 44px; font-size: 18px; }
+.ipad-body .masthead-actions { gap: 10px; }
+
+.notice-stack { display: grid; gap: 6px; flex: none; }
+.notice-stack:not(:has(.notice-bar:not(.is-hidden))) { display: none; }
+.notice-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid #d5bf8e; border-left: 3px solid var(--gold); background: #fff3d6; font-size: 14px; line-height: 1.45; }
+.notice-actions { display: flex; flex: none; gap: 8px; }
+
+.ipad-body .panel-shell .mode-option { min-height: 48px; padding: 8px 14px; }
+.ipad-body .panel-shell .mode-option strong { font-size: 17px; }
+.ipad-body .panel-shell .mode-option span { font-size: 9px; }
+
+.ipad-body .source-summary-button { min-height: 44px; font-size: 14px; }
+.ipad-body .source-summary .source-state { font-size: 12px; }
+.ipad-body .panel-shell .source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.ipad-body .panel-shell .source-actions .button { min-height: 44px; padding: 8px 10px; font-size: 14px; }
+
+.ipad-body .panel-shell .conversation-heading h2 { font-size: 17px; }
+.ipad-body .connection-pill { padding: 6px 10px; font-size: 13px; }
+.ipad-body .voice-stage { min-height: 160px; }
+.ipad-body .camera-preview { width: 28%; max-width: 200px; }
+.ipad-body .camera-preview.is-rear { transform: none; }
+.ipad-body .latest-caption p { font-size: 18px; }
+.ipad-body .latest-caption .caption-heading { font-size: 12px; }
+.ipad-body .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 13px; }
+
+.ipad-body .conversation-footer { display: grid; gap: 6px; align-content: end; }
+.ipad-body .conversation-footer .microphone-notice { padding: 8px 10px; grid-template-columns: auto 1fr; }
+.ipad-body .conversation-footer .microphone-copy strong { font-size: 13px; }
+.ipad-body .conversation-footer .microphone-copy span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 12px; }
+.ipad-body .conversation-footer .text-only-toggle { min-height: 44px; margin: 0; padding: 0 2px; gap: 10px; }
+.ipad-body .text-only-toggle input { width: 22px; height: 22px; }
+.ipad-body .conversation-footer .text-only-toggle > span { flex-wrap: wrap; }
+.ipad-body .text-only-toggle strong { font-size: 14px; }
+.ipad-body .text-only-toggle small { font-size: 12px; }
+
+/* 主要控制列固定在底部（conversation-footer 位於欄位最下方），並避開 Home 指示條。 */
+.ipad-body .call-actions { flex-wrap: wrap; margin: 0; gap: 8px; }
+.ipad-body .conversation-footer .call-actions { margin: 0; gap: 8px; }
+.ipad-body .call-actions #startButton { flex: 1 1 90px; min-width: 90px; }
+.ipad-body .conversation-footer .call-actions .button { min-height: 48px; padding: 8px 10px; font-size: 15px; }
+.ipad-body .call-actions .call-icon { width: 44px; min-width: 44px; padding: 0; }
+.ipad-body .call-glyph { width: 22px; height: 22px; }
+.ipad-body .call-actions.is-text-only .call-icon:not(#endButton) { display: none; }
+.ipad-body .permission-help { margin: 0; padding: 8px 10px; border-left: 3px solid var(--rust); background: rgba(242, 222, 215, .7); color: var(--rust); font-size: 13px; line-height: 1.5; }
+
+.ipad-body .conversation-footer .composer { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin: 0; align-items: stretch; }
+.ipad-body .conversation-footer .composer textarea { height: 56px; min-height: 56px; padding: 10px 12px; line-height: 1.4; }
+.ipad-body .composer-send { min-height: 56px; min-width: 64px; font-size: 15px; }
+.ipad-body .composer-hint { font-size: 11px; margin-top: 0; }
+
+/* ---- 版面：寬度 ≥ 900，左 Luna、右來源與輸入 ------------------------------------- */
+@media (min-width: 900px) {
+  .ipad-body .panel-shell {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    column-gap: 20px;
+    row-gap: 10px;
+    align-content: stretch;
+  }
+  .ipad-body .panel-shell > * { min-height: 0; }
+  .ipad-body .notice-stack { grid-column: 1 / -1; grid-row: 1; }
+  .ipad-body .panel-shell > .masthead { grid-column: 1 / -1; grid-row: 2; }
+  .ipad-body .panel-shell > .mode-switch { grid-column: 2; grid-row: 3; }
+  .ipad-body .panel-shell > .source-section { grid-column: 2; grid-row: 4; }
+  .ipad-body .panel-shell > .conversation-section { display: contents; }
+  .ipad-body .conversation-heading { grid-column: 2; grid-row: 6; }
+  .ipad-body .voice-stage { grid-column: 1; grid-row: 3 / -1; min-height: 0; border: 1px solid var(--rule); border-top: 1px solid var(--ink); background: rgba(255, 250, 240, .5); }
+  .ipad-body .conversation-footer { grid-column: 2; grid-row: 7; align-self: end; }
+}
+
+/* 低高度（橫向小視窗或分割畫面）：保留 44px 觸控目標，改縮小其他間距。 */
+@media (max-height: 680px) {
+  .ipad-body .panel-shell { gap: 6px; padding-top: calc(6px + env(safe-area-inset-top)); }
+  .ipad-body .panel-shell .masthead { padding-bottom: 4px; }
+  .ipad-body .panel-shell .masthead h1 { font-size: 22px; }
+  .ipad-body .panel-shell .masthead .eyebrow { display: none; }
+  .ipad-body .conversation-footer .composer-hint { display: none; }
+  .ipad-body .conversation-footer .microphone-notice.is-granted { display: none; }
+}
+
+/* ---- 觸控目標與表單 ------------------------------------------------------------ */
+.ipad-body .button { min-height: 44px; font-size: 14px; }
+.ipad-body .button-small { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+.ipad-body .dialog-close { width: 44px; height: 44px; }
+.ipad-body .secret-field button { min-width: 64px; min-height: 44px; font-size: 14px; }
+.ipad-body .dialog-field input, .ipad-body .dialog-field select { min-height: 44px; }
+.ipad-body .dialog-field label { font-size: 12px; }
+.ipad-body .dialog-field > p, .ipad-body .key-hint { font-size: 13px; }
+.ipad-body .key-hint { margin: 8px 0 0; color: var(--rust); }
+.ipad-body .dialog-field textarea, .ipad-body .new-memory-editor textarea, .ipad-body .memory-item textarea { line-height: 1.5; }
+.ipad-body .switch-row { min-height: 56px; gap: 16px; }
+.ipad-body .switch-row strong { font-size: 15px; }
+.ipad-body .switch-row small { font-size: 12px; }
+.ipad-body .switch-row input, .ipad-body .memory-lock-toggle input { width: 24px; height: 24px; }
+.ipad-body .memory-lock-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.ipad-body .memory-meta { font-size: 12px; }
+.ipad-body .memory-item-actions button { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 14px; }
+.ipad-body .memory-manager-heading strong { font-size: 13px; }
+.ipad-body .memory-empty, .ipad-body .history-empty { font-size: 13px; }
+.ipad-body .history-search-input { min-height: 44px; }
+.ipad-body .history-item-title { font-size: 15px; }
+.ipad-body .history-item-preview { font-size: 13px; }
+.ipad-body .history-item-details summary { display: flex; align-items: center; min-height: 44px; font-size: 13px; }
+.ipad-body .history-badge { font-size: 11px; }
+.ipad-body .test-status { font-size: 13px; }
+.ipad-body .tool-feed > summary { min-height: 44px; }
+.ipad-body .tool-item { font-size: 13px; }
+.ipad-body .tool-sources a, .ipad-body .tool-place a, .ipad-body .source-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+.ipad-body .tool-place a { padding-left: 0; }
+.ipad-body .source-link { padding: 0; font-size: 14px; }
+.ipad-body .source-preview { font-size: 14px; }
+.ipad-body .source-warning { font-size: 13px; }
+.ipad-body .transcript-line { grid-template-columns: 56px 1fr; }
+.ipad-body .transcript-line strong { font-size: 12px; }
+.ipad-body .transcript-line p { font-size: 15px; }
+.ipad-body .transcript-empty p { font-size: 13px; }
+.ipad-body .toast { font-size: 14px; }
+.ipad-body .toast-region { bottom: calc(14px + env(safe-area-inset-bottom) + var(--keyboard-offset)); right: calc(14px + env(safe-area-inset-right)); }
+.ipad-body .backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- 對話框：避開鍵盤與安全區 --------------------------------------------------- */
+.ipad-body .settings-dialog {
+  width: min(560px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--keyboard-offset));
+  overscroll-behavior: contain;
+}
+.ipad-body .transcript-dialog { height: min(760px, calc(100dvh - 28px - var(--keyboard-offset))); }
+#settingsDialog .dialog-footer { position: sticky; bottom: 0; background: var(--sheet); padding-bottom: calc(15px + env(safe-area-inset-bottom)); }
+.ipad-body .dialog-header { padding: 16px 20px 14px; }
+
+/* ---- 觸控裝置沒有 hover：取消黏住的 hover 效果 --------------------------------------- */
+@media (hover: none) {
+  .ipad-body .button:hover:not(:disabled) { transform: none; box-shadow: none; }
+  .ipad-body .icon-button:hover { transform: none; background: transparent; color: inherit; }
+  .ipad-body .dialog-close:hover { border-color: var(--rule); background: transparent; color: inherit; }
+}
+
+/* 窄版（分割畫面）：開始鈕獨佔一列，圖示按鈕平均分配下一列。 */
+@media (max-width: 480px) {
+  .ipad-body .call-actions #startButton { flex: 1 0 100%; }
+  .ipad-body .call-actions .call-icon { flex: 1 1 0; width: auto; }
+}
+
+/* 螢幕鍵盤開啟時，可用高度很小：暫時收起次要區塊，讓輸入列與控制列留在鍵盤上方。 */
+.keyboard-open .ipad-body .panel-shell > .mode-switch,
+.keyboard-open .ipad-body .panel-shell > .source-section,
+.keyboard-open .ipad-body .conversation-heading,
+.keyboard-open .ipad-body .masthead .eyebrow,
+.keyboard-open .ipad-body .text-only-toggle,
+.keyboard-open .ipad-body .microphone-notice,
+.keyboard-open .ipad-body .composer-hint { display: none; }
+.keyboard-open .ipad-body .voice-stage { min-height: 0; }
+.keyboard-open .ipad-body .panel-shell .masthead { padding-bottom: 4px; }
+.keyboard-open .ipad-body .panel-shell { gap: 6px; }
