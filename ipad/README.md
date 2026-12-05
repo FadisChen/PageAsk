@@ -1,5 +1,6 @@
 # PageAsk iPad 版規劃（PWA ＋ 捷徑／Userscript）
 
+> 詳細實作規格見 [IMPLEMENTATION.md](IMPLEMENTATION.md)。目標裝置：iPad mini 5。
 > 目標：在 iPad mini 上自用、零開發與部署費用。目前只有規劃，尚未實作或實機測試。
 > 「免費」只指開發、部署、安裝不用錢；Gemini、Tavily、Google Maps 的 API 用量另計。
 

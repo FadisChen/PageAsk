@@ -6,3 +6,4 @@ output/playwright/
 .playwright-mcp/
 output/imagegen/
 .claude/
+ipad/dist/
