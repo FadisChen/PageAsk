@@ -56,7 +56,7 @@ test("side panel declares TranscriptCollector before creating state", async () =
 test("temporary content clears only when closing the side panel or changing modes", async () => {
   const panel = await readFile(path.join(root, "sidepanel.js"), "utf8");
   const storage = await readFile(path.join(root, "js", "storage.js"), "utf8");
-  assert.match(storage, /export async function clearSource\(\)[\s\S]*?storage\.session\.remove\(SOURCE_KEY\)/);
+  assert.match(storage, /export async function clearSource\(\)[\s\S]*?getBackend\(\)\.remove\("session", SOURCE_KEY\)/);
   assert.doesNotMatch(panel, /visibilitychange/);
   assert.match(panel, /window\.addEventListener\("beforeunload",[\s\S]*?state\.session\?\.stop\(false\);[\s\S]*?clearTemporaryContent\(\)/);
   assert.match(panel, /async function clearTemporaryContent\(\)[\s\S]*?state\.transcript = new TranscriptCollector\(\);[\s\S]*?state\.source = null;[\s\S]*?await clearSource\(\)/);

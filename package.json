@@ -5,7 +5,9 @@
   "scripts": {
     "test": "node --test",
     "build": "vite build && node scripts/copy-static.mjs",
-    "check": "vite build"
+    "check": "vite build",
+    "build:ipad": "vite build --config ipad/vite.config.js && node ipad/scripts/copy-static.mjs",
+    "check:ipad": "vite build --config ipad/vite.config.js"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.0",

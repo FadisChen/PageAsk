@@ -14,11 +14,12 @@ export function createScreenSource(callbacks) {
   }, callbacks);
 }
 
-export function createCameraSource(callbacks) {
+// facingMode: "user"（前鏡頭，預設）或 "environment"（後鏡頭）。
+export function createCameraSource(callbacks, { facingMode = "user" } = {}) {
   return new VideoFrameSource(() => {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("此瀏覽器不支援鏡頭擷取。");
     return navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode },
       audio: false,
     });
   }, callbacks);

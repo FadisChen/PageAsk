@@ -14,15 +14,26 @@ import {
   SOURCE_KEY,
   VOICES,
 } from "./constants.js";
+import { createChromeBackend } from "./platform/storage-backends.js";
+
+let backend = null;
+
+export function setStorageBackend(value) {
+  backend = value;
+}
+
+function getBackend() {
+  if (!backend) backend = createChromeBackend();
+  return backend;
+}
 
 export async function loadSettings() {
-  const stored = await chrome.storage.local.get(SETTINGS_KEY);
-  return cleanSettings(stored[SETTINGS_KEY]);
+  return cleanSettings(await getBackend().get("local", SETTINGS_KEY));
 }
 
 export async function saveSettings(value) {
   const settings = cleanSettings(value);
-  await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+  await getBackend().set("local", SETTINGS_KEY, settings);
   return settings;
 }
 
@@ -68,27 +79,25 @@ export function cleanModelId(value, fallback = "") {
 }
 
 export async function loadSource() {
-  const stored = await chrome.storage.session.get(SOURCE_KEY);
-  return stored[SOURCE_KEY] || null;
+  return (await getBackend().get("session", SOURCE_KEY)) || null;
 }
 
 export async function saveSource(source) {
-  await chrome.storage.session.set({ [SOURCE_KEY]: source });
+  await getBackend().set("session", SOURCE_KEY, source);
   return source;
 }
 
 export async function clearSource() {
-  await chrome.storage.session.remove(SOURCE_KEY);
+  await getBackend().remove("session", SOURCE_KEY);
 }
 
 export async function loadMemories() {
-  const stored = await chrome.storage.local.get(MEMORIES_KEY);
-  return cleanMemories(stored[MEMORIES_KEY]);
+  return cleanMemories(await getBackend().get("local", MEMORIES_KEY));
 }
 
 export async function saveMemories(value) {
   const memories = cleanMemories(value);
-  await chrome.storage.local.set({ [MEMORIES_KEY]: memories });
+  await getBackend().set("local", MEMORIES_KEY, memories);
   return memories;
 }
 
@@ -148,13 +157,12 @@ export function updateMemory(current, content, locked = current?.locked, {
 }
 
 export async function loadHistory() {
-  const stored = await chrome.storage.local.get(HISTORY_KEY);
-  return cleanHistory(stored[HISTORY_KEY]);
+  return cleanHistory(await getBackend().get("local", HISTORY_KEY));
 }
 
 export async function saveHistory(value) {
   const history = cleanHistory(value);
-  await chrome.storage.local.set({ [HISTORY_KEY]: history });
+  await getBackend().set("local", HISTORY_KEY, history);
   return history;
 }
 

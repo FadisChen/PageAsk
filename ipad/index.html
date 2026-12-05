@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3eddf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PageAsk">
+  <title>PageAsk</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="./styles.ipad.css">
+</head>
+<body class="panel-body ipad-body">
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="icon-mic-off" viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 5 2.2M15 10V6a3 3 0 0 0-5.9-.8M5 11a7 7 0 0 0 11 5.7M19 11a7 7 0 0 1-.4 2.3M12 18v3M8 21h8M4 3l16 18"/></symbol>
+    <symbol id="icon-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+    <symbol id="icon-flip" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13a3.2 3.2 0 0 1 5.6-1.6M15 13a3.2 3.2 0 0 1-5.6 1.6M14.8 10v1.6h-1.6M9.2 16v-1.6h1.6"/></symbol>
+    <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></symbol>
+    <symbol id="icon-hangup" viewBox="0 0 24 24"><path d="M3 15v-2c5-5 13-5 18 0v2l-4 1-1-3a12 12 0 0 0-8 0l-1 3z"/></symbol>
+  </svg>
+  <main class="panel-shell">
+    <div class="notice-stack" id="noticeStack">
+      <div class="notice-bar is-hidden" id="storageWarningBar" role="alert">
+        <span>無法使用 IndexedDB，設定與歷史紀錄不會保存，關閉 App 後會消失。</span>
+      </div>
+      <div class="notice-bar is-hidden" id="recoveryBar" role="alert">
+        <span>上次的對談沒有正常結束，要存進歷史紀錄嗎？</span>
+        <div class="notice-actions">
+          <button class="button button-primary button-small" id="recoverSaveButton" type="button">保存</button>
+          <button class="button button-secondary button-small" id="recoverDiscardButton" type="button">捨棄</button>
+        </div>
+      </div>
+      <div class="notice-bar is-hidden" id="updateBar" role="status">
+        <span>已更新，重新載入</span>
+        <div class="notice-actions">
+          <button class="button button-primary button-small" id="reloadButton" type="button">重新載入</button>
+        </div>
+      </div>
+    </div>
+
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">READ · ASK · LISTEN</p>
+        <h1>小書僮</h1>
+      </div>
+      <div class="masthead-actions">
+        <button class="icon-button" id="historyButton" type="button" aria-label="開啟歷史紀錄" title="歷史紀錄">🕘</button>
+        <button class="icon-button" id="settingsButton" type="button" aria-label="開啟設定" title="設定">⚙</button>
+      </div>
+    </header>
+
+    <nav class="mode-switch" aria-label="對談模式">
+      <button class="mode-option" id="readingModeButton" type="button" aria-pressed="true">
+        <span>READING</span>
+        <strong>閱讀</strong>
+      </button>
+      <button class="mode-option" id="companionModeButton" type="button" aria-pressed="false">
+        <span>COMPANION</span>
+        <strong>陪伴</strong>
+      </button>
+    </nav>
+
+    <section class="source-section" id="sourceSection" aria-labelledby="sourceHeading">
+      <div class="source-summary">
+        <h2 class="sr-only" id="sourceHeading">目前來源</h2>
+        <button class="source-summary-button" id="sourceDetailsButton" type="button" aria-haspopup="dialog" disabled><span id="sourceSummaryTitle">尚未加入來源</span><span aria-hidden="true">↗</span></button>
+        <span class="source-state" id="sourceState">尚未加入</span>
+      </div>
+      <div class="source-actions">
+        <button class="button button-primary" id="pasteSourceButton" type="button">貼上閱讀來源</button>
+        <button class="button button-secondary" id="urlSourceButton" type="button">輸入網址</button>
+        <button class="button button-secondary" id="uploadButton" type="button">選擇檔案</button>
+        <button class="button button-secondary" id="clearSourceButton" type="button" disabled>清除來源</button>
+        <input id="fileInput" type="file" accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain,text/markdown,text/csv,application/json" hidden>
+      </div>
+    </section>
+
+    <section class="conversation-section" aria-labelledby="conversationHeading">
+      <div class="section-heading conversation-heading">
+        <div>
+          <h2 id="conversationHeading">即時對談</h2>
+        </div>
+        <div class="connection-pill" id="connectionPill"><span class="status-dot"></span><span id="connectionText">準備中</span></div>
+      </div>
+
+      <div class="voice-stage" id="voiceStage">
+        <canvas class="avatar-canvas" id="trueManAvatarCanvas" aria-label="小書僮 Luna Avatar"></canvas>
+        <video class="camera-preview is-hidden" id="cameraPreview" muted playsinline aria-label="鏡頭預覽"></video>
+        <div class="avatar-fallback" id="avatarFallback" aria-hidden="true">
+          <span class="avatar-fallback-mark">PA</span>
+          <span>Avatar 載入中</span>
+        </div>
+        <div class="voice-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="latest-caption" aria-live="polite" aria-atomic="true">
+          <div class="caption-heading"><button class="text-button" id="transcriptButton" type="button" aria-haspopup="dialog">逐字稿 ↗</button></div>
+          <p id="captionText"></p>
+        </div>
+        <div class="level-meter" aria-hidden="true"><span id="levelBar"></span></div>
+      </div>
+
+      <div class="conversation-footer">
+        <aside class="microphone-notice" id="microphoneNotice" role="status">
+          <span class="microphone-mark" aria-hidden="true">MIC</span>
+          <div class="microphone-copy">
+            <strong id="microphonePermissionTitle">開始前請允許麥克風</strong>
+            <span id="microphonePermissionText">首次開始對談時，請在 Safari 的提示中選擇「允許」。</span>
+          </div>
+        </aside>
+
+        <label class="text-only-toggle" for="textOnlyMode">
+          <input id="textOnlyMode" type="checkbox">
+          <span><strong>只使用文字</strong><small>不開麥克風，仍播放語音回覆</small></span>
+        </label>
+
+        <div class="call-actions" id="callActions">
+          <button class="button button-primary" id="startButton" type="button">開始對談</button>
+          <button class="button button-quiet call-icon" id="muteButton" type="button" aria-label="麥克風靜音" title="麥克風靜音" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
+          <button class="button button-quiet call-icon is-hidden" id="screenShareButton" type="button" aria-pressed="false" aria-label="分享畫面" title="分享畫面" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-screen"></use></svg></button>
+          <button class="button button-quiet call-icon" id="cameraButton" type="button" aria-pressed="false" aria-label="開鏡頭" title="開鏡頭" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-camera"></use></svg></button>
+          <button class="button button-quiet call-icon is-hidden" id="cameraFlipButton" type="button" aria-label="切換前後鏡頭" title="切換前後鏡頭"><svg class="call-glyph" aria-hidden="true"><use href="#icon-flip"></use></svg></button>
+          <button class="button button-quiet call-icon" id="screenshotButton" type="button" aria-label="上傳截圖" title="上傳截圖" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-image"></use></svg></button>
+          <button class="button button-danger call-icon" id="endButton" type="button" aria-label="結束對談" title="結束對談" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-hangup"></use></svg></button>
+          <input id="screenshotInput" type="file" accept="image/*" hidden>
+        </div>
+
+        <p class="permission-help is-hidden" id="cameraPermissionHelp">請到 iPad「設定 → Safari → 相機」允許，或在網址列的「大小」選單中調整網站設定。</p>
+
+        <form class="composer" id="composer">
+          <label class="sr-only" for="textInput">輸入訊息</label>
+          <textarea id="textInput" rows="2" maxlength="4000" placeholder="也可以打字提問…" aria-describedby="composerHint" enterkeyhint="send" disabled></textarea>
+          <button class="button button-secondary composer-send" id="sendButton" type="submit" disabled>送出</button>
+          <span class="composer-hint" id="composerHint">Enter 送出 · Ctrl+Enter 換行</span>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="settings-dialog source-dialog" id="sourceDialog" aria-labelledby="sourceTitle">
+    <header class="dialog-header"><h2>目前來源</h2><button class="dialog-close" id="sourceCloseButton" type="button" aria-label="關閉來源">×</button></header>
+    <article class="source-card is-empty" id="sourceCard">
+      <p class="source-kicker" id="sourceKind">尚未加入</p>
+      <h3 id="sourceTitle">目前來源</h3>
+      <p class="source-preview" id="sourcePreview"></p>
+      <a class="source-link is-hidden" id="sourceLink" target="_blank" rel="noopener">開啟原始網頁 ↗</a>
+      <p class="source-warning is-hidden" id="sourceWarning"></p>
+    </article>
+  </dialog>
+
+  <!-- 「貼上閱讀來源」讀取剪貼簿失敗時的手動貼上對話框。 -->
+  <dialog class="settings-dialog" id="pasteDialog" aria-labelledby="pasteDialogTitle">
+    <form method="dialog" id="pasteForm">
+      <header class="dialog-header"><div><p class="eyebrow">PAGEASK · SOURCE</p><h2 id="pasteDialogTitle">貼上閱讀來源</h2></div><button class="dialog-close" id="pasteCloseButton" type="button" aria-label="關閉">×</button></header>
+      <div class="dialog-body">
+        <div class="dialog-field">
+          <label for="pasteTextarea">貼上文字或「傳給 PageAsk」複製的內容</label>
+          <textarea id="pasteTextarea" rows="8" placeholder="長按這裡，選擇「貼上」"></textarea>
+        </div>
+      </div>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" id="pasteCancelButton" type="button">取消</button>
+        <button class="button button-primary" id="pasteApplyButton" type="submit">確定</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- 「輸入網址」對話框：由輔助模型以 url_context 讀取。 -->
+  <dialog class="settings-dialog" id="urlDialog" aria-labelledby="urlDialogTitle">
+    <form method="dialog" id="urlForm" novalidate>
+      <header class="dialog-header"><div><p class="eyebrow">PAGEASK · SOURCE</p><h2 id="urlDialogTitle">輸入網址</h2></div><button class="dialog-close" id="urlCloseButton" type="button" aria-label="關閉">×</button></header>
+      <div class="dialog-body">
+        <div class="dialog-field">
+          <label for="urlInput">網頁網址</label>
+          <p>由輔助模型讀取公開網頁；需要登入的網頁請改用捷徑或 Userscript。</p>
+          <input id="urlInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+        </div>
+        <p class="test-status" id="urlStatus" role="status"></p>
+      </div>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" id="urlCancelButton" type="button">取消</button>
+        <button class="button button-primary" id="urlApplyButton" type="submit">讀取</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- 套用新來源前的預覽。 -->
+  <dialog class="settings-dialog source-dialog" id="previewDialog" aria-labelledby="previewTitle">
+    <header class="dialog-header"><h2>確認來源</h2><button class="dialog-close" id="previewCloseButton" type="button" aria-label="關閉預覽">×</button></header>
+    <article class="source-card">
+      <p class="source-kicker" id="previewKind"></p>
+      <h3 id="previewTitle"></h3>
+      <p class="test-status" id="previewStats"></p>
+      <p class="source-preview" id="previewText"></p>
+      <a class="source-link is-hidden" id="previewLink" target="_blank" rel="noopener">開啟原始網頁 ↗</a>
+      <p class="source-warning is-hidden" id="previewWarning"></p>
+    </article>
+    <footer class="dialog-footer">
+      <button class="button button-secondary" id="previewCancelButton" type="button">取消</button>
+      <button class="button button-primary" id="previewApplyButton" type="button">使用這份來源</button>
+    </footer>
+  </dialog>
+
+  <dialog class="settings-dialog transcript-dialog" id="transcriptDialog" aria-labelledby="transcriptDialogTitle">
+    <header class="dialog-header"><div><p class="eyebrow">LIVE · TRANSCRIPT</p><h2 id="transcriptDialogTitle">本場逐字稿</h2></div><button class="dialog-close" id="transcriptCloseButton" type="button" aria-label="關閉逐字稿">×</button></header>
+    <div class="transcript" id="transcript">
+      <div class="transcript-empty" id="transcriptEmpty"><span>還沒有對話</span><p>按下「結束」後會保存到歷史紀錄。</p></div>
+    </div>
+    <div class="transcript-dialog-footer">
+      <button class="button button-secondary button-small is-hidden" id="latestTranscriptButton" type="button">回到最新 ↓</button>
+      <details class="tool-feed is-hidden" id="toolFeed">
+        <summary><span class="tool-feed-title">工具結果</span><span class="tool-feed-state" id="toolFeedState">0 項結果</span></summary>
+        <div class="tool-items" id="toolItems" aria-live="polite"></div>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsDialogTitle">
+    <form id="panelSettingsForm">
+      <header class="dialog-header">
+        <div>
+          <p class="eyebrow">PAGEASK · SETTINGS</p>
+          <h2 id="settingsDialogTitle">對談設定</h2>
+        </div>
+        <button class="dialog-close" id="settingsCloseButton" type="button" aria-label="關閉設定">×</button>
+      </header>
+
+      <div class="dialog-body">
+        <div class="dialog-field">
+          <label for="settingsApiKey">Gemini API key</label>
+          <div class="secret-field">
+            <input id="settingsApiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="AIza…" required>
+            <button id="settingsToggleKeyButton" type="button">顯示</button>
+          </div>
+          <p class="key-hint is-hidden" id="settingsApiKeyHint">尚未設定 API key，輸入後按「測試並儲存」才能開始對談。</p>
+        </div>
+
+        <div class="dialog-field">
+          <label for="settingsTavilyKey">Tavily API key（選填）</label>
+          <div class="secret-field">
+            <input id="settingsTavilyKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="tvly-…">
+            <button id="settingsToggleTavilyKeyButton" type="button">顯示</button>
+          </div>
+          <p>用於網路搜尋；未填時不提供搜尋功能。若瀏覽器被 CORS 擋下，測試時會顯示說明。</p>
+        </div>
+
+        <div class="dialog-field">
+          <label for="settingsMapsKey">Google Maps API key（選填）</label>
+          <div class="secret-field">
+            <input id="settingsMapsKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="AIza…">
+            <button id="settingsToggleMapsKeyButton" type="button">顯示</button>
+          </div>
+          <p>用於地圖查詢（Places API New）；未填時不提供地圖功能。</p>
+        </div>
+
+        <label class="switch-row" for="settingsMapsUseLocation">
+          <span><strong>地圖查詢使用目前位置</strong></span>
+          <input id="settingsMapsUseLocation" type="checkbox">
+        </label>
+
+        <div class="dialog-field">
+          <label>Gemini Live 模型</label>
+          <p>固定使用 Gemini 4 Live，支援低延遲語音對談與非同步工具呼叫。</p>
+        </div>
+
+        <div class="dialog-field">
+          <label for="settingsVoiceName">Gemini 原生聲線</label>
+          <select id="settingsVoiceName"></select>
+        </div>
+
+        <div class="dialog-field">
+          <label for="settingsAuxiliaryModel">輔助模型</label>
+          <p>用於 YouTube 影片分析與會後記憶整理；留空使用預設值。按「測試並儲存」會確認此模型可用。</p>
+          <input id="settingsAuxiliaryModel" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="gemini-3.5-flash-lite">
+        </div>
+
+        <label class="switch-row" for="settingsProactiveVideo">
+          <span><strong>看畫面時主動回應</strong><small>分享畫面或開鏡頭時，畫面有明顯變化小書僮會主動說話；上傳截圖不會觸發。會增加 API 用量，下次開始對談生效</small></span>
+          <input id="settingsProactiveVideo" type="checkbox">
+        </label>
+
+        <label class="switch-row" for="settingsShowCaption">
+          <span><strong>顯示逐字稿</strong></span>
+          <input id="settingsShowCaption" type="checkbox">
+        </label>
+
+        <label class="switch-row" for="settingsKeepAwake">
+          <span><strong>對談時保持螢幕不鎖定</strong><small id="settingsKeepAwakeHint">對談中使用螢幕喚醒鎖，避免 iPad 自動鎖定。</small></span>
+          <input id="settingsKeepAwake" type="checkbox">
+        </label>
+
+        <section class="dialog-section" aria-labelledby="companionSettingsTitle">
+          <div class="dialog-section-heading">
+            <span>COMPANION · 03</span>
+            <h3 id="companionSettingsTitle">陪伴人格與記憶</h3>
+          </div>
+
+          <div class="dialog-field">
+            <label for="settingsCompanionPrompt">陪伴模式 system prompt</label>
+            <textarea id="settingsCompanionPrompt" maxlength="12000" rows="7"></textarea>
+            <div class="field-actions">
+              <button class="text-button" id="settingsResetPromptButton" type="button">恢復預設人格</button>
+            </div>
+          </div>
+
+          <label class="switch-row" for="settingsMemoryEnabled">
+            <span><strong>啟用長期記憶</strong></span>
+            <input id="settingsMemoryEnabled" type="checkbox">
+          </label>
+
+          <div class="dialog-field memory-budget-field">
+            <label for="settingsMemoryBudget">記憶預算（tokens）</label>
+            <input id="settingsMemoryBudget" type="number" inputmode="numeric" min="200" max="12000" step="100">
+          </div>
+
+          <div class="memory-manager">
+            <div class="memory-manager-heading">
+              <div>
+                <span class="memory-eyebrow">LONG-TERM MEMORY</span>
+                <strong id="memoryUsage">0 條 · 約 0 / 3,000 tokens</strong>
+              </div>
+              <button class="button button-secondary button-small" id="newMemoryButton" type="button">＋ 新增</button>
+            </div>
+
+            <div class="new-memory-editor is-hidden" id="newMemoryEditor">
+              <textarea id="newMemoryContent" maxlength="4000" rows="3" placeholder="例如：使用者養了一隻叫 Mochi 的貓"></textarea>
+              <label class="memory-lock-toggle"><input id="newMemoryLocked" type="checkbox" checked> 鎖定這條記憶</label>
+              <div class="memory-editor-actions">
+                <button class="button button-primary button-small" id="saveNewMemoryButton" type="button">儲存記憶</button>
+                <button class="button button-secondary button-small" id="cancelNewMemoryButton" type="button">取消</button>
+              </div>
+            </div>
+
+            <div class="memory-list" id="memoryList"></div>
+          </div>
+        </section>
+
+        <section class="dialog-section" id="backupSection" aria-labelledby="backupSettingsTitle">
+          <div class="dialog-section-heading">
+            <span>BACKUP · 04</span>
+            <h3 id="backupSettingsTitle">備份</h3>
+          </div>
+          <p class="test-status">匯出設定、長期記憶與歷史紀錄為 JSON 檔，可存到「檔案」App。匯入會取代目前的資料，對談中無法匯入。</p>
+          <div class="backup-actions" id="backupActions">
+            <button class="button button-secondary" id="exportBackupButton" type="button">匯出（不含 API key）</button>
+            <button class="button button-secondary" id="exportBackupKeysButton" type="button">匯出（含 API key）</button>
+            <button class="button button-secondary" id="importBackupButton" type="button">匯入</button>
+            <input id="backupFileInput" type="file" accept=".json,application/json" hidden>
+          </div>
+        </section>
+
+        <div class="dialog-test-row">
+          <button class="button button-secondary" id="settingsTestButton" type="button">測試並儲存</button>
+          <span class="test-status" id="settingsTestStatus" role="status"></span>
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button class="button button-secondary" id="settingsCancelButton" type="button">取消</button>
+        <button class="button button-primary" type="submit">儲存設定</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="settings-dialog" id="historyDialog" aria-labelledby="historyDialogTitle">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow">PAGEASK · HISTORY</p>
+        <h2 id="historyDialogTitle">歷史紀錄</h2>
+      </div>
+      <button class="dialog-close" id="historyCloseButton" type="button" aria-label="關閉歷史紀錄">×</button>
+    </div>
+    <div class="dialog-body">
+      <div class="history-toolbar">
+        <input class="history-search-input" id="historySearchInput" type="search" placeholder="搜尋標題、人格或逐字稿內容…" aria-label="搜尋歷史紀錄">
+        <button class="button button-secondary button-small" id="exportAllHistoryButton" type="button">全部匯出</button>
+        <button class="button button-secondary button-small" id="deleteAllHistoryButton" type="button" disabled>全部刪除</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </dialog>
+  <div class="toast-region" id="toastRegion" aria-live="assertive"></div>
+  <script src="vendor/pdf.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
