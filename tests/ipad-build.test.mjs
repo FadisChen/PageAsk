@@ -85,7 +85,7 @@ test("ipad app shell has the Luna-only markup and no extension-only controls", a
   const html = await readFile(resolve(dist, "index.html"), "utf8");
   assert.match(html, /<script src="vendor\/pdf\.min\.js"><\/script>/);
   assert.match(html, /rel="stylesheet"[^>]*href="[^"]*\.css"/);
-  for (const id of ["pasteSourceButton", "urlSourceButton", "uploadButton", "clearSourceButton", "cameraFlipButton", "screenshotButton", "screenShareButton", "settingsKeepAwake"]) {
+  for (const id of ["pasteSourceButton", "urlSourceButton", "uploadButton", "clearSourceButton", "sourceMenuButton", "sourceMenuList", "cameraFlipButton", "screenshotButton", "screenShareButton", "settingsKeepAwake"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   for (const id of ["avatarCanvas", "settingsTrueManMode", "enableBrowserToolsButton", "pickBlockButton", "pageButton", "toolConfirmation"]) {

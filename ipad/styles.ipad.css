@@ -38,6 +38,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .ipad-body .source-summary .source-state { font-size: 12px; }
 .ipad-body .panel-shell .source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
 .ipad-body .panel-shell .source-actions .button { min-height: 44px; padding: 8px 10px; font-size: 14px; }
+.ipad-body .panel-shell .source-actions:not(.has-source) { grid-template-columns: minmax(0, 1fr); }
+.ipad-body .source-menu-item { min-height: 44px; padding: 10px 14px; font-size: 15px; }
 
 .ipad-body .panel-shell .conversation-heading h2 { font-size: 17px; }
 .ipad-body .connection-pill { padding: 6px 10px; font-size: 13px; }
