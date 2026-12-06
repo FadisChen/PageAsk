@@ -10,6 +10,7 @@ import {
   VOICES,
 } from "../js/constants.js";
 import { parseSourceFile } from "../js/file-parser.js";
+import { setupSourceMenu } from "../js/source-menu.js";
 import {
   buildCompanionSystemInstruction,
   buildSystemInstruction,
@@ -138,6 +139,7 @@ const elements = Object.fromEntries([
   "settingsButton", "historyButton", "readingModeButton", "companionModeButton",
   "sourceSection", "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
   "sourceLink", "sourceWarning", "pasteSourceButton", "urlSourceButton", "uploadButton", "fileInput", "clearSourceButton",
+  "sourceActions", "sourceMenuButton", "sourceMenuList",
   "pasteDialog", "pasteForm", "pasteTextarea", "pasteCloseButton", "pasteCancelButton", "pasteApplyButton",
   "urlDialog", "urlForm", "urlInput", "urlStatus", "urlCloseButton", "urlCancelButton", "urlApplyButton",
   "backupSection", "backupActions", "exportBackupButton", "exportBackupKeysButton", "importBackupButton", "backupFileInput",
@@ -172,6 +174,8 @@ let avatarFrameTime = performance.now();
 let avatarPendingDelta = 0;
 const AVATAR_IDLE_FRAME_SECONDS = 1 / 20;
 const avatarStateMachine = new AvatarStateMachine();
+
+let sourceBusyLabel = "";
 
 const state = {
   settings: await loadAppSettings(storageBackend),
@@ -267,6 +271,7 @@ elements.settingsDialog.addEventListener("click", (event) => {
 });
 elements.readingModeButton.addEventListener("click", () => setConversationMode("reading"));
 elements.companionModeButton.addEventListener("click", () => setConversationMode("companion"));
+setupSourceMenu({ toggle: elements.sourceMenuButton, list: elements.sourceMenuList });
 elements.pasteSourceButton.addEventListener("click", pasteReadingSource);
 elements.urlSourceButton.addEventListener("click", openUrlSourceDialog);
 elements.pasteForm.addEventListener("submit", submitPasteDialog);
@@ -356,7 +361,7 @@ async function clearCurrentSource() {
     applySource(null);
     toast("已清除目前來源，可以重新貼上、輸入網址或選擇檔案。");
   } catch (error) {
-    toast(`清空來源失敗：${error.message}`, true);
+    toast(`移除來源失敗：${error.message}`, true);
   }
 }
 
@@ -1671,7 +1676,8 @@ function renderControls() {
   elements.pasteSourceButton.disabled = state.ending || state.memoryProcessing;
   elements.urlSourceButton.disabled = state.ending || state.memoryProcessing;
   elements.uploadButton.disabled = state.ending || state.memoryProcessing;
-  elements.clearSourceButton.disabled = !state.source || state.ending || state.memoryProcessing;
+  elements.clearSourceButton.disabled = !state.source || state.ending || state.memoryProcessing || Boolean(sourceBusyLabel);
+  renderSourceMenu();
   elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
   elements.textOnlyMode.disabled = controlsLocked;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
@@ -1906,6 +1912,20 @@ function setBusy(button, busy, label) {
   if (!button.dataset.label) button.dataset.label = button.textContent;
   button.disabled = busy;
   button.textContent = busy ? label : button.dataset.label;
+  // 選單收起後看不到項目本身，進度改顯示在「加入／更換來源」按鈕上。
+  if (elements.sourceMenuList.contains(button)) {
+    sourceBusyLabel = busy ? label : "";
+    renderControls();
+  }
+}
+
+// 沒有來源時只有「加入來源」；已有來源時顯示「更換來源」與「移除來源」。
+function renderSourceMenu() {
+  const hasSource = Boolean(state.source);
+  elements.sourceActions.classList.toggle("has-source", hasSource);
+  elements.clearSourceButton.classList.toggle("is-hidden", !hasSource);
+  elements.sourceMenuButton.textContent = sourceBusyLabel || (hasSource ? "更換來源" : "加入來源");
+  elements.sourceMenuButton.disabled = Boolean(sourceBusyLabel) || state.ending || state.memoryProcessing;
 }
 
 function toast(message, isError = false) {

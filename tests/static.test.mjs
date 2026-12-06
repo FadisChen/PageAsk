@@ -252,3 +252,22 @@ test("side panel element bindings all exist in the HTML", async () => {
     assert.ok(html.includes(`id="${id}"`), `Missing element: ${id}`);
   }
 });
+
+test("reading sources use one dropdown plus a remove button shown only with a source", async () => {
+  for (const [htmlPath, scriptPath, items] of [
+    ["sidepanel.html", "sidepanel.js", ["pageButton", "pickBlockButton", "uploadButton"]],
+    [path.join("ipad", "index.html"), path.join("ipad", "app.js"), ["pasteSourceButton", "urlSourceButton", "uploadButton"]],
+  ]) {
+    const html = await readFile(path.join(root, htmlPath), "utf8");
+    const script = await readFile(path.join(root, scriptPath), "utf8");
+    const menu = html.match(/<div class="source-menu-list[^"]*" id="sourceMenuList" role="menu"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(menu, htmlPath);
+    for (const id of items) assert.match(menu[1], new RegExp(`id="${id}"[^>]*role="menuitem"`), `${htmlPath} ${id}`);
+    assert.match(html, /id="sourceMenuButton"[^>]*aria-haspopup="menu"/);
+    assert.match(html, /class="[^"]*is-hidden" id="clearSourceButton"[^>]*>移除來源</);
+    assert.match(script, /setupSourceMenu\(\{ toggle: elements\.sourceMenuButton, list: elements\.sourceMenuList \}\)/);
+    assert.match(script, /clearSourceButton\.classList\.toggle\("is-hidden", !hasSource\)/);
+    assert.match(script, /hasSource \? "更換來源" : "加入來源"/);
+  }
+});
+

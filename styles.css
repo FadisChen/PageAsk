@@ -141,6 +141,15 @@ h1, h2, h3, p { margin-top: 0; }
 
 .source-actions, .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.source-actions:not(.has-source) { grid-template-columns: minmax(0, 1fr); }
+.source-menu { position: relative; display: grid; min-width: 0; }
+.source-menu-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.source-menu-toggle::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
+.source-menu-toggle[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(-135deg); }
+.source-menu-list { position: absolute; z-index: 15; top: calc(100% + 4px); left: 0; display: grid; min-width: 100%; padding: 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); box-shadow: 0 10px 26px rgba(31, 48, 42, .18); }
+.source-menu-item { min-height: 36px; padding: 8px 12px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; cursor: pointer; }
+.source-menu-item:hover:not(:disabled), .source-menu-item:focus-visible { background: var(--paper); outline: none; }
+.source-menu-item:disabled { cursor: not-allowed; opacity: .42; }
 .call-actions { display: flex; }
 .call-actions #startButton { flex: 1; }
 .call-actions .call-icon { display: grid; flex: none; width: 40px; padding: 0; place-items: center; }

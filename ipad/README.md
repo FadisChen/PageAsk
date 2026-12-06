@@ -39,7 +39,7 @@ Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `n
 1. 用 **Safari** 開啟上面的網址。
 2. 點「分享」→「加入主畫面」→ 加入。之後從主畫面圖示開啟（standalone）。
 3. 開啟「設定」（⚙）→ 輸入 Gemini API key →「測試並儲存」。
-4. 選配：建立[「傳給 PageAsk」捷徑](shortcuts/README.md)，或安裝 [Userscript](userscript/README.md)，用來把網頁內容複製到剪貼簿，再在 PageAsk 按「貼上閱讀來源」。
+4. 選配：建立[「傳給 PageAsk」捷徑](shortcuts/README.md)，或安裝 [Userscript](userscript/README.md)，用來把網頁內容複製到剪貼簿，再在 PageAsk 按「加入來源 → 貼上閱讀來源」。
 
 ### 來源與備份入口
 

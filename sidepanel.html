@@ -43,11 +43,16 @@
         <button class="source-summary-button" id="sourceDetailsButton" type="button" aria-haspopup="dialog" disabled><span id="sourceSummaryTitle">尚未加入來源</span><span aria-hidden="true">↗</span></button>
         <span class="source-state" id="sourceState">尚未加入</span>
       </div>
-      <div class="source-actions">
-        <button class="button button-secondary" id="pageButton" type="button">使用整頁</button>
-        <button class="button button-secondary" id="pickBlockButton" type="button">選取網頁區塊</button>
-        <button class="button button-secondary" id="uploadButton" type="button">上傳檔案</button>
-        <button class="button button-secondary" id="clearSourceButton" type="button" disabled>清空來源</button>
+      <div class="source-actions" id="sourceActions">
+        <div class="source-menu">
+          <button class="button button-primary source-menu-toggle" id="sourceMenuButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sourceMenuList">加入來源</button>
+          <div class="source-menu-list is-hidden" id="sourceMenuList" role="menu" aria-labelledby="sourceMenuButton">
+            <button class="source-menu-item" id="pageButton" type="button" role="menuitem">使用整頁</button>
+            <button class="source-menu-item" id="pickBlockButton" type="button" role="menuitem">選取網頁區塊</button>
+            <button class="source-menu-item" id="uploadButton" type="button" role="menuitem">上傳檔案</button>
+          </div>
+        </div>
+        <button class="button button-secondary is-hidden" id="clearSourceButton" type="button" disabled>移除來源</button>
         <input id="fileInput" type="file" accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain,text/markdown,text/csv,application/json" hidden>
       </div>
     </section>
