@@ -1677,6 +1677,8 @@ function renderControls() {
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
   elements.muteButton.classList.toggle("is-hidden", textOnly);
   elements.callActions.classList.toggle("is-text-only", textOnly);
+  // 未連線時只顯示開始鍵；連線後隱藏開始鍵，只留通話 icon 與結束鍵。
+  elements.callActions.classList.toggle("is-idle", !(state.started || state.ending));
   elements.endButton.disabled = !state.started || state.ending;
   setIconButton(elements.muteButton, state.muted ? "開啟麥克風" : "麥克風靜音", state.muted ? "mic-off" : "mic");
   const videoBlocked = !state.started || state.ending || state.status === "connecting" || state.status === "permission";

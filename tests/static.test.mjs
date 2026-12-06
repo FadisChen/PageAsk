@@ -109,6 +109,7 @@ test("text-only mode starts Live without requesting microphone capture", async (
   assert.doesNotMatch(panel, /elements\.voiceStatus|elements\.voiceHint/);
   assert.match(panel, /muteButton\.classList\.toggle\("is-hidden", textOnly\)/);
   assert.match(panel, /callActions\.classList\.toggle\("is-text-only", textOnly\)/);
+  assert.match(panel, /callActions\.classList\.toggle\("is-idle", !\(state\.started \|\| state\.ending\)\)/);
   assert.match(audio, /if \(captureMicrophone\) \{/);
   assert.match(audio, /audioWorklet\.addModule/);
   assert.match(audio, /new AudioWorkletNode/);
