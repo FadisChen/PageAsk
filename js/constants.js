@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mapsUseLocation: false,
   showCaption: true,
   proactiveVideo: false,
+  textOnly: false,
   liveModel: DEFAULT_LIVE_MODEL,
   voiceName: "Kore",
   auxiliaryModel: AUXILIARY_MODEL,

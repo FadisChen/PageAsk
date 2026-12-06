@@ -54,11 +54,6 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .ipad-body .conversation-footer .microphone-notice { padding: 8px 10px; grid-template-columns: auto 1fr; }
 .ipad-body .conversation-footer .microphone-copy strong { font-size: 13px; }
 .ipad-body .conversation-footer .microphone-copy span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 12px; }
-.ipad-body .conversation-footer .text-only-toggle { min-height: 44px; margin: 0; padding: 0 2px; gap: 10px; }
-.ipad-body .text-only-toggle input { width: 22px; height: 22px; }
-.ipad-body .conversation-footer .text-only-toggle > span { flex-wrap: wrap; }
-.ipad-body .text-only-toggle strong { font-size: 14px; }
-.ipad-body .text-only-toggle small { font-size: 12px; }
 
 /* 主要控制列固定在底部（conversation-footer 位於欄位最下方），並避開 Home 指示條。 */
 .ipad-body .call-actions { flex-wrap: wrap; margin: 0; gap: 8px; }
@@ -175,7 +170,6 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .keyboard-open .ipad-body .panel-shell > .source-section,
 .keyboard-open .ipad-body .conversation-heading,
 .keyboard-open .ipad-body .masthead .eyebrow,
-.keyboard-open .ipad-body .text-only-toggle,
 .keyboard-open .ipad-body .microphone-notice,
 .keyboard-open .ipad-body .composer-hint { display: none; }
 .keyboard-open .ipad-body .voice-stage { min-height: 0; }

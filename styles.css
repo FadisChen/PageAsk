@@ -229,8 +229,6 @@ h1, h2, h3, p { margin-top: 0; }
 .conversation-footer .microphone-copy strong { font-size: 10px; }
 .conversation-footer .microphone-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .conversation-footer .microphone-notice.is-granted, .conversation-footer .microphone-notice.is-text-only { display: none; }
-.conversation-footer .text-only-toggle { margin: 3px 0; padding: 2px 0; gap: 6px; }
-.conversation-footer .text-only-toggle > span { display: flex; flex-direction: row; align-items: baseline; gap: 8px; }
 .conversation-footer .call-actions { margin: 4px 0 0; gap: 6px; }
 .conversation-footer .call-actions .button { min-height: 32px; padding: 6px 4px; font-size: 11px; }
 .conversation-footer .composer { margin-top: 6px; gap: 4px 6px; }
@@ -259,11 +257,6 @@ h1, h2, h3, p { margin-top: 0; }
 .microphone-notice.is-denied .microphone-mark, .microphone-notice.is-denied button { color: var(--rust); }
 .microphone-notice.is-text-only { border-color: #b9c2bd; border-left-color: var(--ink); background: rgba(255, 255, 255, .38); }
 .microphone-notice.is-text-only .microphone-mark { color: var(--ink); }
-.text-only-toggle { display: flex; align-items: center; gap: 9px; margin-top: 7px; padding: 7px 10px; color: var(--ink); cursor: pointer; }
-.text-only-toggle input { width: 16px; height: 16px; accent-color: var(--green); }
-.text-only-toggle span { display: flex; flex-direction: column; gap: 1px; }
-.text-only-toggle strong { font-size: 11px; }
-.text-only-toggle small { color: var(--muted); font-size: 9px; }
 
 .transcript {
   min-height: 0;
@@ -572,7 +565,6 @@ h1, h2, h3, p { margin-top: 0; }
   .conversation-section { gap: 4px; grid-template-rows: auto minmax(0, 1fr) auto; }
   .voice-copy strong { font-size: 13px; }
   .voice-copy span { font-size: 10px; }
-  .conversation-footer .text-only-toggle small { font-size: 8px; }
 }
 
 @media (max-height: 480px) {

@@ -46,6 +46,7 @@ export function cleanSettings(value) {
     mapsUseLocation: settings.mapsUseLocation === true,
     showCaption: settings.showCaption !== false,
     proactiveVideo: settings.proactiveVideo === true,
+    textOnly: settings.textOnly === true,
     liveModel: getLiveModelOption(settings.liveModel).id,
     voiceName: VOICES.includes(settings.voiceName) ? settings.voiceName : DEFAULT_SETTINGS.voiceName,
     auxiliaryModel: cleanModelId(settings.auxiliaryModel, DEFAULT_SETTINGS.auxiliaryModel),
