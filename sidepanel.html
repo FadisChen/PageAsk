@@ -91,11 +91,6 @@
         <button id="openMicrophoneSettingsButton" type="button">權限設定</button>
       </aside>
 
-      <label class="text-only-toggle" for="textOnlyMode">
-        <input id="textOnlyMode" type="checkbox">
-        <span><strong>只使用文字</strong><small>不開麥克風，仍播放語音回覆</small></span>
-      </label>
-
       <div class="call-actions" id="callActions">
         <button class="button button-primary" id="startButton" type="button">開始對談</button>
         <button class="button button-quiet call-icon" id="muteButton" type="button" aria-label="麥克風靜音" title="麥克風靜音" disabled><svg class="call-glyph" aria-hidden="true"><use href="#icon-mic"></use></svg></button>
@@ -210,6 +205,11 @@
         <label class="switch-row" for="settingsTrueManMode">
           <span><strong>真人模式</strong></span>
           <input id="settingsTrueManMode" type="checkbox">
+        </label>
+
+        <label class="switch-row" for="settingsTextOnly">
+          <span><strong>只使用文字</strong><small>不開麥克風，只用打字提問，仍播放語音回覆；對談中無法切換</small></span>
+          <input id="settingsTextOnly" type="checkbox">
         </label>
 
         <label class="switch-row" for="settingsProactiveVideo">

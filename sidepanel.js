@@ -133,11 +133,10 @@ const elements = Object.fromEntries([
   "callActions", "startButton", "muteButton", "screenShareButton", "cameraButton", "cameraPreview", "openCameraSettingsButton", "endButton", "transcript", "transcriptEmpty",
   "toolFeed", "toolFeedState", "toolItems", "toolConfirmation", "confirmationCount", "confirmationItems", "composer", "textInput", "toastRegion",
   "microphoneNotice", "microphonePermissionTitle", "microphonePermissionText", "openMicrophoneSettingsButton",
-  "textOnlyMode",
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsProactiveVideo", "settingsTestButton", "settingsTestStatus",
+  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
   "saveNewMemoryButton", "cancelNewMemoryButton", "memoryList",
@@ -254,10 +253,6 @@ elements.endButton.addEventListener("click", () => endSession());
 elements.composer.addEventListener("submit", sendText);
 elements.textInput.addEventListener("keydown", handleTextInputKeydown);
 elements.openMicrophoneSettingsButton.addEventListener("click", openMicrophoneSettings);
-elements.textOnlyMode.addEventListener("change", () => {
-  renderMicrophonePermission(microphonePermissionStatus?.state || "unknown");
-  renderControls();
-});
 elements.sourceDetailsButton.addEventListener("click", () => elements.sourceDialog.showModal());
 elements.sourceCloseButton.addEventListener("click", () => elements.sourceDialog.close());
 elements.transcriptButton.addEventListener("click", () => {
@@ -552,7 +547,7 @@ async function startSession() {
   if (mode === "reading" && !state.source) {
     return toast("請先選取網頁內容或上傳檔案。", true);
   }
-  const useMicrophone = !elements.textOnlyMode.checked;
+  const useMicrophone = !state.settings.textOnly;
   if (useMicrophone && await monitorMicrophonePermission() === "denied") {
     toast("麥克風權限目前已封鎖，請先開啟權限再開始對談。", true);
     return;
@@ -670,6 +665,7 @@ async function openSettings() {
   elements.settingsTrueManMode.checked = state.settings.avatarMode === "true-man";
   elements.settingsShowCaption.checked = state.settings.showCaption;
   elements.settingsProactiveVideo.checked = state.settings.proactiveVideo;
+  elements.settingsTextOnly.checked = state.settings.textOnly;
   elements.settingsCompanionPrompt.value = state.settings.companionSystemPrompt;
   elements.settingsMemoryEnabled.checked = state.settings.companionMemoryEnabled;
   elements.settingsMemoryBudget.value = state.settings.companionMemoryBudgetTokens;
@@ -840,6 +836,7 @@ async function saveSettingsWithAvatar(next) {
     const saved = await saveSettings(next);
     if (prepared) commitAvatarController(prepared, next.avatarMode);
     state.settings = saved;
+    renderMicrophonePermission(microphonePermissionStatus?.state || "unknown");
     return saved;
   } catch (error) {
     prepared?.dispose();
@@ -896,6 +893,7 @@ function readSettingsForm() {
     avatarMode: elements.settingsTrueManMode.checked ? "true-man" : "vrm",
     showCaption: elements.settingsShowCaption.checked,
     proactiveVideo: elements.settingsProactiveVideo.checked,
+    textOnly: elements.settingsTextOnly.checked,
     companionSystemPrompt: elements.settingsCompanionPrompt.value,
     companionMemoryEnabled: elements.settingsMemoryEnabled.checked,
     companionMemoryBudgetTokens: Number(elements.settingsMemoryBudget.value),
@@ -1118,7 +1116,7 @@ async function monitorMicrophonePermission() {
 }
 
 function renderMicrophonePermission(permissionState) {
-  if (elements.textOnlyMode.checked) {
+  if (state.settings.textOnly) {
     elements.microphonePermissionTitle.textContent = "目前使用文字模式";
     elements.microphonePermissionText.textContent = "不會開啟麥克風；模型語音回覆仍會正常播放。";
     elements.microphoneNotice.className = "microphone-notice is-text-only";
@@ -1621,14 +1619,14 @@ function renderSource() {
 function renderControls() {
   const controlsLocked = state.started || state.ending || state.memoryProcessing;
   const requiresSource = state.settings.conversationMode === "reading";
-  const textOnly = elements.textOnlyMode.checked;
+  const textOnly = state.settings.textOnly;
   elements.pageButton.disabled = state.ending || state.memoryProcessing;
   elements.pickBlockButton.disabled = state.ending || state.memoryProcessing;
   elements.uploadButton.disabled = state.ending || state.memoryProcessing;
   elements.clearSourceButton.disabled = !state.source || state.ending || state.memoryProcessing || Boolean(sourceBusyLabel);
   renderSourceMenu();
   elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
-  elements.textOnlyMode.disabled = controlsLocked;
+  elements.settingsTextOnly.disabled = controlsLocked;
   elements.settingsTrueManMode.disabled = controlsLocked || avatarSwitching;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
   elements.muteButton.classList.toggle("is-hidden", textOnly);

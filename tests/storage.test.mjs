@@ -58,6 +58,9 @@ test("only Gemini 4 Live is preserved and older or unknown values fall back to i
   assert.equal(cleanSettings({}).proactiveVideo, false);
   assert.equal(cleanSettings({ proactiveVideo: "true" }).proactiveVideo, false);
   assert.equal(cleanSettings({ proactiveVideo: true }).proactiveVideo, true);
+  assert.equal(cleanSettings({}).textOnly, false);
+  assert.equal(cleanSettings({ textOnly: "true" }).textOnly, false);
+  assert.equal(cleanSettings({ textOnly: true }).textOnly, true);
   assert.equal("liveThinkingLevel" in cleanSettings({ liveThinkingLevel: "HIGH" }), false);
 });
 

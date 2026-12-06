@@ -104,7 +104,10 @@ test("text-only mode starts Live without requesting microphone capture", async (
   const panel = await readFile(path.join(root, "sidepanel.js"), "utf8");
   const audio = await readFile(path.join(root, "js", "audio.js"), "utf8");
   const worklet = await readFile(path.join(root, "js", "audio-capture-worklet.js"), "utf8");
-  assert.match(html, /id="textOnlyMode"/);
+  assert.match(html, /id="settingsTextOnly"/);
+  assert.doesNotMatch(html, /id="textOnlyMode"/);
+  assert.match(panel, /const useMicrophone = !state\.settings\.textOnly;/);
+  assert.match(panel, /textOnly: elements\.settingsTextOnly\.checked/);
   assert.match(panel, /captureMicrophone: useMicrophone/);
   assert.doesNotMatch(panel, /elements\.voiceStatus|elements\.voiceHint/);
   assert.match(panel, /muteButton\.classList\.toggle\("is-hidden", textOnly\)/);
