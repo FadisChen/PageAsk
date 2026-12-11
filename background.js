@@ -3,6 +3,12 @@ import { createActiveSource } from "./js/source.js";
 import { extractPageContent } from "./js/page-extract.js";
 import { normalizePageMetadata } from "./js/page-metadata.js";
 import {
+  applyFormFields,
+  collectFormFields,
+  FORM_TOOL_NAMES,
+  normalizeFillArgs,
+} from "./js/form-tools.js";
+import {
   BROWSER_TOOL_DECLARATIONS,
   maxResults,
   safeHttpUrl,
@@ -67,6 +73,7 @@ const EXTENSION_PAGE_ONLY = new Set([
   MESSAGE_TYPES.START_BLOCK_PICKER,
   MESSAGE_TYPES.EXTRACT_PAGE,
   MESSAGE_TYPES.EXECUTE_BROWSER_TOOL,
+  MESSAGE_TYPES.EXECUTE_FORM_TOOL,
 ]);
 
 function isExtensionPage(sender) {
@@ -125,7 +132,48 @@ async function handleMessage(message, sender) {
     return { result: await executeBrowserTool(message.name, message.args || {}) };
   }
 
+  if (message?.type === MESSAGE_TYPES.EXECUTE_FORM_TOOL) {
+    return { result: await executeFormTool(message) };
+  }
+
   return { status: "ignored" };
+}
+
+// 表單工具只作用在目前視窗的作用中分頁（或 side panel 指定的同一個分頁），且必須已有該網站的存取權限。
+async function resolveFormTab(tabId) {
+  const tab = Number.isInteger(tabId)
+    ? await chrome.tabs.get(tabId)
+    : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (!tab?.id) throw new Error("找不到目前作用中的網頁分頁。");
+  if (!/^https?:\/\//i.test(tab.url || "")) throw new Error("表單工具只能用在一般 http/https 網頁。");
+  const origin = `${new URL(tab.url).origin}/*`;
+  if (!await chrome.permissions.contains({ origins: [origin] })) {
+    throw new Error("PageAsk 尚未取得這個網站的存取權限。請先在側欄按「網頁全文」或「選取網頁區塊」並允許存取，再請我填表。");
+  }
+  return tab;
+}
+
+async function executeFormTool(message) {
+  const tab = await resolveFormTab(message.tabId);
+  if (message.expectedUrl && message.expectedUrl !== tab.url) {
+    throw new Error("分頁的網址已改變，沒有填寫任何欄位。請重新查看表單。");
+  }
+  const target = { tabId: tab.id, frameIds: [0] };
+  if (message.name === FORM_TOOL_NAMES.INSPECT) {
+    const [injection] = await chrome.scripting.executeScript({ target, func: collectFormFields, args: [{}] });
+    return { ...injection?.result, tab_id: tab.id };
+  }
+  if (message.name === FORM_TOOL_NAMES.FILL) {
+    const normalized = normalizeFillArgs({ fields: message.fields });
+    if (normalized.error) throw new Error(normalized.error);
+    const [injection] = await chrome.scripting.executeScript({
+      target,
+      func: applyFormFields,
+      args: [normalized.fields, { dryRun: message.dryRun === true }],
+    });
+    return { ...injection?.result, tab_id: tab.id };
+  }
+  throw new Error("不支援的表單工具。");
 }
 
 const PICKED_ATTRIBUTE = "data-pageask-picked";

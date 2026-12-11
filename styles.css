@@ -313,7 +313,7 @@ h1, h2, h3, p { margin-top: 0; }
 .tool-confirmation-heading > span { color: var(--rust); font-size: 9px; font-weight: 800; }
 .confirmation-item { display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(162,71,50,.22); }
 .confirmation-item strong { font-size: 11px; }
-.confirmation-item p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.confirmation-item p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .confirmation-actions { display: flex; gap: 7px; }
 
 .composer { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }

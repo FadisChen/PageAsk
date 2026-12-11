@@ -21,7 +21,7 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 - 分享畫面／鏡頭：對談中分享分頁、視窗、螢幕，或開鏡頭（一次一種）；最多每秒一張 JPEG，畫面沒變化時只每 10 秒送一張
 - 看畫面時主動回應（設定頁開關，預設關閉，下次開始對談生效）：使用 Gemini 4 Live 的 proactive video，畫面有明顯變化時模型可能主動開口；會增加 API 用量。此模型的 proactive audio 恆開，可能略過與對話無關的聲音
 - Side panel 內顯示 tool feed、網路搜尋來源、YouTube 結果與瀏覽器工具結果
-- 瀏覽器工具：分頁、歷史紀錄、書籤、Reading List、下載狀態
+- 瀏覽器工具：分頁、歷史紀錄、書籤、Reading List、下載狀態，以及目前網頁的表單查看與填寫
 - 會改變瀏覽器狀態的操作一律先顯示確認卡片
 
 ## 使用介面與 session 行為
@@ -63,6 +63,7 @@ flowchart LR
 - `js/history.js` / `js/memory.js`：歷史紀錄與陪伴記憶的清理、上限、匯出與整理
 - `js/avatar/`：Three.js／VRM、Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
 - `js/browser-tools.js`：瀏覽器工具宣告、權限清單、安全 URL 驗證與 mutation 分類
+- `js/form-tools.js`：表單工具宣告、參數驗證、確認卡片文字，以及注入網頁的欄位擷取與填寫函式
 
 Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker，網頁區塊選取由 content picker 處理，side panel 負責顯示結果與要求確認。
 
@@ -87,6 +88,15 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 - 可能改變狀態：`activate_tab`、`add_bookmark`、`add_to_reading_list`、`download_file`、`navigate_tab`、`close_tab`
 
 所有 mutation tool 都會先在 side panel 顯示目標與允許／拒絕按鈕。拒絕或取消時只回傳取消結果，不會執行 Chrome API。
+
+### 表單工具
+
+與瀏覽器工具一起啟用，只作用在目前視窗的作用中分頁，且需要已授權該網站的存取（按過「網頁全文」或「選取網頁區塊」並允許）。
+
+- `inspect_form_fields`（唯讀）：列出主框架中可見的輸入框、下拉選單、核取方塊、單選群組與多行文字，附 `f1` 這類 ref、標籤、是否必填、目前值與選項。
+- `fill_form_fields`（需確認）：依 ref 填值。先以 dry run 解析欄位，確認卡片列出「欄位：新值」與無法填寫的原因；按下確認後，才對同一分頁、同一網址實際填寫。網址已改變時不填任何欄位。
+- 以 ISOLATED world 直接設定值並派發 `input`／`change` 事件，React 等受控元件也能正確更新狀態；超過 `maxlength` 會截斷並回報。
+- 安全界線：不送出表單、不按任何按鈕；密碼、信用卡、驗證碼、身分證等敏感欄位不回傳目前值，也一律拒絕填寫；不處理 iframe 內的表單。
 
 ## 技術棧
 
@@ -190,6 +200,7 @@ PageAsk/
 │   ├── transcript.js              # 串流字幕合併與工具回覆過濾
 │   ├── traditional-chinese.js    # 簡體中文 STT 轉換
 │   ├── browser-tools.js          # 瀏覽器 tools 宣告與安全驗證
+│   ├── form-tools.js             # 表單查看／填寫工具
 │   ├── source.js                 # 來源標準化與上限
 │   ├── page-extract.js           # 結構化網頁擷取（注入網頁執行）
 │   ├── page-metadata.js          # 頁面 metadata 與 JSON-LD 整理

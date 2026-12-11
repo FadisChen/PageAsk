@@ -53,6 +53,15 @@ import {
 } from "./js/source-reader.js";
 import { describeSourceMetadata } from "./js/page-metadata.js";
 import {
+  describeFillPreview,
+  FORM_TOOL_DECLARATIONS,
+  FORM_TOOL_NAMES,
+  FORM_TOOL_SYSTEM_INSTRUCTION,
+  isFormTool,
+  normalizeFillArgs,
+  summarizeFormToolEvent,
+} from "./js/form-tools.js";
+import {
   cleanModelId,
   createMemory,
   clearSource,
@@ -600,15 +609,15 @@ async function startSession() {
     : buildSystemInstruction(state.source, { webSearch });
   const mapsEnabled = Boolean(state.settings.mapsApiKey);
   const readingTools = mode === "reading";
-  const workspaceInstruction = `${readingTools ? SOURCE_TOOL_SYSTEM_INSTRUCTION : ""}${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
+  const workspaceInstruction = `${readingTools ? SOURCE_TOOL_SYSTEM_INSTRUCTION : ""}${state.browserToolsGranted ? `${BROWSER_TOOL_SYSTEM_INSTRUCTION}${FORM_TOOL_SYSTEM_INSTRUCTION}` : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   const additionalToolDeclarations = [
     ...(readingTools ? SOURCE_TOOL_DECLARATIONS : []),
-    ...(state.browserToolsGranted ? BROWSER_TOOL_DECLARATIONS : []),
+    ...(state.browserToolsGranted ? [...BROWSER_TOOL_DECLARATIONS, ...FORM_TOOL_DECLARATIONS] : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
     ...(readingTools ? createSourceToolHandlers(() => state.source) : {}),
-    ...(state.browserToolsGranted ? createBrowserToolHandlers() : {}),
+    ...(state.browserToolsGranted ? { ...createBrowserToolHandlers(), ...createFormToolHandlers() } : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
 
@@ -1188,6 +1197,48 @@ function createBrowserToolHandlers() {
   ]));
 }
 
+function createFormToolHandlers() {
+  return {
+    [FORM_TOOL_NAMES.INSPECT]: async () => {
+      const result = await sendFormTool({ name: FORM_TOOL_NAMES.INSPECT });
+      return { response: result, scheduling: "WHEN_IDLE" };
+    },
+    [FORM_TOOL_NAMES.FILL]: ({ call, signal }) => runFillFormFields(call, signal),
+  };
+}
+
+async function sendFormTool(message) {
+  const response = await chrome.runtime.sendMessage({ type: MESSAGE_TYPES.EXECUTE_FORM_TOOL, ...message });
+  if (!response?.ok) throw new Error(response?.error || "表單工具執行失敗。");
+  return response.result;
+}
+
+// 先以 dryRun 解析每個 ref 的標籤與選項，讓確認卡片列出「欄位：新值」；確認後再對同一分頁、同一網址實際填寫。
+async function runFillFormFields(call, signal) {
+  const cancelled = { response: { result: "工具已取消。" }, scheduling: "SILENT" };
+  const normalized = normalizeFillArgs(call.args);
+  if (normalized.error) return { response: { error: normalized.error }, scheduling: "WHEN_IDLE" };
+  const preview = await sendFormTool({ name: FORM_TOOL_NAMES.FILL, fields: normalized.fields, dryRun: true });
+  if (signal.aborted) return cancelled;
+  const fillable = (preview.results || []).filter((item) => item.ok);
+  if (!fillable.length) return { response: { ...preview, dry_run: undefined, result: "沒有可以填寫的欄位，沒有變更網頁。" }, scheduling: "WHEN_IDLE" };
+  const tab = { title: preview.title, url: preview.url };
+  const allowed = await waitForConfirmation(call, signal, null, describeFillPreview(preview, tab));
+  if (!allowed) return { response: { result: "使用者拒絕或取消了填表，沒有變更網頁。" }, scheduling: "WHEN_IDLE" };
+  if (signal.aborted) return cancelled;
+  const result = await sendFormTool({
+    name: FORM_TOOL_NAMES.FILL,
+    fields: fillable.map(({ ref }) => normalized.fields.find((field) => field.ref === ref)),
+    tabId: preview.tab_id,
+    expectedUrl: preview.url,
+  });
+  const skipped = (preview.results || []).filter((item) => !item.ok);
+  return {
+    response: { ...result, results: [...(result.results || []), ...skipped], note: "表單尚未送出，請使用者自行檢查後送出。" },
+    scheduling: "WHEN_IDLE",
+  };
+}
+
 async function runBrowserTool(call, signal) {
   if (isMutatingBrowserTool(call.name)) {
     const tab = await describeTab(call.args?.tab_id);
@@ -1215,9 +1266,9 @@ async function describeTab(tabId) {
   }
 }
 
-function waitForConfirmation(call, signal, tab = null) {
+function waitForConfirmation(call, signal, tab = null, detail = "") {
   return new Promise((resolve) => {
-    const request = { call, tab, resolve };
+    const request = { call, tab, detail, resolve };
     pendingConfirmations.set(call.id, request);
     renderConfirmations();
     const abort = () => {
@@ -1265,13 +1316,13 @@ function renderConfirmations() {
   elements.toolConfirmation.classList.toggle("is-hidden", requests.length === 0);
   elements.confirmationCount.textContent = `${requests.length} 項`;
   elements.confirmationItems.replaceChildren();
-  for (const { call, tab } of requests) {
+  for (const { call, tab, detail: customDetail } of requests) {
     const item = document.createElement("article");
     item.className = "confirmation-item";
     const title = document.createElement("strong");
     title.textContent = confirmationTitle(call.name);
     const detail = document.createElement("p");
-    detail.textContent = confirmationDetail(call, tab);
+    detail.textContent = customDetail || confirmationDetail(call, tab);
     const actions = document.createElement("div");
     actions.className = "confirmation-actions";
     actions.append(
@@ -1301,6 +1352,7 @@ function confirmationTitle(name) {
     download_file: "開始下載檔案",
     navigate_tab: "導覽分頁到新網址",
     close_tab: "關閉瀏覽器分頁",
+    fill_form_fields: "填寫網頁表單",
   })[name] || "確認瀏覽器操作";
 }
 
@@ -1741,7 +1793,7 @@ function renderTools() {
         ? renderWebSearchToolItem(event)
         : event.name === FIND_PLACE_TOOL_NAME
           ? renderPlaceToolItem(event)
-          : isSourceTool(event.name)
+          : isSourceTool(event.name) || isFormTool(event.name)
             ? renderSourceToolItem(event)
             : renderBrowserToolItem(event);
     elements.toolItems.appendChild(item);
@@ -1752,9 +1804,11 @@ function renderSourceToolItem(event) {
   const item = document.createElement("div");
   item.className = "tool-item";
   const title = document.createElement("strong");
-  title.textContent = `${sourceToolLabel(event.name)} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
+  const form = isFormTool(event.name);
+  const label = form ? (event.name === FORM_TOOL_NAMES.FILL ? "填寫表單" : "查看表單欄位") : sourceToolLabel(event.name);
+  title.textContent = `${label} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
   const detail = document.createElement("span");
-  detail.textContent = summarizeSourceToolEvent(event);
+  detail.textContent = form ? summarizeFormToolEvent(event) : summarizeSourceToolEvent(event);
   item.append(title, detail);
   return item;
 }
