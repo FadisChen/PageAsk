@@ -105,6 +105,7 @@ Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `n
 - 陪伴模式、人格設定、長期記憶與會後整理
 - 歷史紀錄：搜尋、釘選、匯出 Markdown
 - 檔案來源：PDF、TXT、MD、CSV、JSON，從「檔案」App 選取
+- 來源閱讀工具：`get_source_outline`、`search_source`、`read_source_section`（閱讀模式；長來源超過 Live 上限時按需讀取後段）
 - YouTube 分析（輔助模型，走 Gemini REST）
 - 鏡頭：新增前、後鏡頭切換；proactive video 只在有即時影像時才能開啟
 

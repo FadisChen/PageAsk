@@ -155,7 +155,7 @@ dist/
 
 - `storage`：保存設定、記憶、歷史紀錄與 session source
 - `sidePanel`：提供主工作區
-- `activeTab`、`scripting`：支援使用者明確要求時對目前頁面注入區塊選取器
+- `activeTab`、`scripting`：使用者明確要求時，對目前頁面注入區塊選取器、結構化擷取器與表單工具
 - `contextMenus`：提供反白文字右鍵選單
 - Gemini API host permission：連線至 Gemini Live 與輔助模型
 
@@ -166,19 +166,21 @@ dist/
 - `bookmarks`：搜尋與建立書籤
 - `readingList`：讀取與加入 Reading List
 - `downloads`：查詢與啟動下載
-- `http://*/*`、`https://*/*`：只在使用者按下「選取網頁區塊」時取得頁面 host access
+- `http://*/*`、`https://*/*`：只在使用者按下「網頁全文」或「選取網頁區塊」時申請；表單工具沿用這項授權，未授權時只回傳錯誤，不會自行申請
 
 權限請求只由 side panel 的使用者操作觸發，不會由 Gemini tool 自動申請。Chrome 內建頁面、擴充功能頁面與 Chrome Web Store 不允許注入區塊選取器。
 
 ## 資料與隱私
 
 - Gemini、Tavily 與 Google Maps API key 未加密保存在 `chrome.storage.local`，只適合個人裝置使用。
-- 目前來源保存在 `chrome.storage.session`，Chrome 重啟後會清除。
+- 目前來源保存在 `chrome.storage.session`，Chrome 重啟後會清除。來源超過 Live 上限時，全文（最多 600,000 字）也一併保存在這裡供來源閱讀工具使用，同樣不會寫入磁碟。
+- 頁面資訊只取自網頁本身的 meta 標籤與 JSON-LD，不會另外連網查詢。
 - Side panel 隱藏或卸載時，若沒有進行中的對談／記憶整理，暫存來源與當前字幕會清除；歷史、設定與長期記憶不受影響。
 - 陪伴模式長期記憶、歷史紀錄與設定保存在本機 extension storage。
 - 原始檔案會先在瀏覽器本機抽取文字，不會上傳至 Gemini Files API；抽取結果才會送往 Gemini。
 - 字幕、音訊、網路搜尋工作與 Live session handle 只存在記憶體；逐字稿在使用者結束對談後才用於歷史紀錄與記憶整理。
 - 瀏覽器 tools 只在使用者授權後啟用；會改變瀏覽器狀態的操作仍需要逐項確認。
+- 表單工具會把目前欄位值送給 Gemini，但敏感欄位（密碼、信用卡、驗證碼、身分證等）只回報欄位存在，不讀取值，也不允許填寫；PageAsk 不會送出表單。
 
 ## 專案結構
 
@@ -228,8 +230,10 @@ PageAsk/
 ## 限制
 
 - 需要 Chrome 120+；Reading List API 從 Chrome 120 開始支援。
-- 單一檔案上限 10 MiB；來源另有 60,000 Unicode 字元的絕對防護上限。
-- 來源會以 token 估算控管：約 16,000 tokens 起顯示長來源警告，最多保留約 20,000 tokens。
+- 單一檔案上限 10 MiB；放進 Live 上下文的來源另有 60,000 Unicode 字元的絕對防護上限。
+- 來源會以 token 估算控管：約 16,000 tokens 起顯示長來源警告，最多約 20,000 tokens 放進 Live 上下文；超出部分保留在本機（最多 600,000 字），由模型透過來源閱讀工具按需讀取。
+- 結構化擷取只讀取主框架與 open Shadow DOM，不讀取 iframe；以 `display: none` 收合的內容（例如未展開的手風琴）不會納入。
+- 表單工具只支援原生 `input`／`select`／`textarea`，不支援 iframe 內表單與 `contenteditable` 編輯器。
 - VRM 模式需要 WebGL；真人模式沒有 WebGL 時仍可顯示，但沒有呼吸與轉頭等變形動作。任一 Avatar 載入失敗時，Live 語音／文字功能仍可使用。
 - 目前不支援 Office 檔案、OCR、圖片／影音檔案來源、多來源累加與雲端記憶同步。
 - 直接關閉 side panel 或瀏覽器不會保證建立歷史紀錄，也不會執行未完成的會後記憶整理。
@@ -253,6 +257,8 @@ npm run build
 - 網路搜尋、YouTube、`WHEN_IDLE` function response 與取消流程
 - Avatar tools 靜默執行、字幕工具資訊過濾
 - optional permissions、瀏覽器工具安全 URL 與 mutation confirmation
+- 頁面 metadata／JSON-LD 整理、來源切段、大綱、段落讀取、搜尋與截斷來源的 Live 脈絡
+- 表單工具參數驗證、確認卡片內容、注入函式可序列化，以及 dry run → 確認 → 填寫的順序
 - history、memory、settings migration、字幕串流合併與繁體中文轉換
 - Vite build 後 manifest、entry points 與 web-accessible resources
 
@@ -270,6 +276,18 @@ npm run build
 
 這些操作會改變瀏覽器狀態。PageAsk 會先顯示確認卡片，只有使用者按下允許後，service worker 才會呼叫 Chrome API。
 
+### 來源顯示「已截斷」，模型還能回答後面的內容嗎？
+
+可以。Live 上下文只放前段與完整大綱，模型會用 `search_source` 或 `get_source_outline` 找到段落，再用 `read_source_section` 讀取後回答。工具區會顯示它讀了哪些段落。
+
+### 為什麼表單工具說沒有網站存取權限？
+
+表單工具不會自行申請權限。請先在該網頁按「網頁全文」或「選取網頁區塊」並允許存取，再請 PageAsk 填表。
+
+### PageAsk 可以幫我送出表單或填密碼嗎？
+
+不行。PageAsk 只填欄位值，不按任何按鈕，也不送出表單；密碼、信用卡、驗證碼、身分證等敏感欄位一律請使用者自行輸入。
+
 ### Avatar 載入失敗時還能使用 PageAsk 嗎？
 
 可以。VRM controller 會將錯誤顯示在 Avatar stage，Live 的語音、文字、字幕與工具功能仍可使用。
@@ -280,6 +298,7 @@ npm run build
 
 ## 相關資源
 
+- [網頁擷取、來源閱讀與表單工具設計說明](docs/page-context-and-form-tools.md)
 - [Gemini Live API tools](https://ai.google.dev/gemini-api/docs/live-api/tools)
 - [Gemini Live API](https://ai.google.dev/gemini-api/docs/live)
 - [Chrome Side Panel API](https://developer.chrome.com/docs/extensions/reference/api/sidePanel)
