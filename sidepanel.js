@@ -44,6 +44,15 @@ import { fitMemoriesToBudget, processCompanionMemory } from "./js/memory.js";
 import { createCameraSource, createScreenSource } from "./js/screen-share.js";
 import { createActiveSource, estimateSourceTokens } from "./js/source.js";
 import {
+  createSourceToolHandlers,
+  isSourceTool,
+  SOURCE_TOOL_DECLARATIONS,
+  SOURCE_TOOL_SYSTEM_INSTRUCTION,
+  sourceToolLabel,
+  summarizeSourceToolEvent,
+} from "./js/source-reader.js";
+import { describeSourceMetadata } from "./js/page-metadata.js";
+import {
   cleanModelId,
   createMemory,
   clearSource,
@@ -590,12 +599,15 @@ async function startSession() {
     )
     : buildSystemInstruction(state.source, { webSearch });
   const mapsEnabled = Boolean(state.settings.mapsApiKey);
-  const workspaceInstruction = `${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
+  const readingTools = mode === "reading";
+  const workspaceInstruction = `${readingTools ? SOURCE_TOOL_SYSTEM_INSTRUCTION : ""}${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   const additionalToolDeclarations = [
+    ...(readingTools ? SOURCE_TOOL_DECLARATIONS : []),
     ...(state.browserToolsGranted ? BROWSER_TOOL_DECLARATIONS : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
+    ...(readingTools ? createSourceToolHandlers(() => state.source) : {}),
     ...(state.browserToolsGranted ? createBrowserToolHandlers() : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
@@ -1596,7 +1608,8 @@ function renderSource() {
     : estimateSourceTokens(source.text);
   const tokenWarning = source.tokenWarning || retainedTokens >= SOURCE_TOKEN_WARNING_TOKENS;
   elements.sourceState.textContent = `${source.retainedChars.toLocaleString()} 字 · 約 ${retainedTokens.toLocaleString()} tokens${source.truncated ? " · 已截斷" : ""}`;
-  elements.sourceKind.textContent = kindLabels[source.kind] || "參考來源";
+  const metadataLine = describeSourceMetadata(source.metadata);
+  elements.sourceKind.textContent = `${kindLabels[source.kind] || "參考來源"}${metadataLine ? ` · ${metadataLine}` : ""}`;
   elements.sourceTitle.textContent = source.title;
   elements.sourcePreview.textContent = excerpt(source.text, 220);
   if (source.url) {
@@ -1728,9 +1741,22 @@ function renderTools() {
         ? renderWebSearchToolItem(event)
         : event.name === FIND_PLACE_TOOL_NAME
           ? renderPlaceToolItem(event)
-          : renderBrowserToolItem(event);
+          : isSourceTool(event.name)
+            ? renderSourceToolItem(event)
+            : renderBrowserToolItem(event);
     elements.toolItems.appendChild(item);
   }
+}
+
+function renderSourceToolItem(event) {
+  const item = document.createElement("div");
+  item.className = "tool-item";
+  const title = document.createElement("strong");
+  title.textContent = `${sourceToolLabel(event.name)} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
+  const detail = document.createElement("span");
+  detail.textContent = summarizeSourceToolEvent(event);
+  item.append(title, detail);
+  return item;
 }
 
 function renderBrowserToolItem(event) {

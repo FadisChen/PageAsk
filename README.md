@@ -7,6 +7,9 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 ## 主要功能
 
 - 閱讀模式：使用整頁內容、網頁區塊、右鍵反白文字或本機檔案作為對談來源
+- 結構化網頁擷取：整頁與區塊來源保留標題層級、巢狀清單、表格、引用與程式碼區塊；排除隱藏元素、表單控制項，以及整頁模式下的導覽、側欄、頁尾、cookie／分享列；會讀取 open Shadow DOM
+- 頁面資訊：一併擷取網站名稱、作者、發布／更新時間、摘要，以及 JSON-LD 結構化資料（文章、商品價格、食譜、活動、FAQ 等），放在來源開頭並顯示於來源卡片
+- 長來源按需閱讀：來源超過 Live 上限時，前段放入上下文、其餘保留在本機（最多 60 萬字）；模型可用 `get_source_outline`、`search_source`、`read_source_section` 讀取未載入的章節
 - 本機來源支援 PDF、TXT、Markdown、CSV 與 JSON；檔案先在瀏覽器內抽取文字（TXT/CSV 自動辨識 UTF-8 或 Big5；沒有文字層的掃描 PDF 會提示不支援）
 - 陪伴模式：不需要來源即可開始對談
 - Gemini 4 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
@@ -54,6 +57,9 @@ flowchart LR
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
 - `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
 - `js/file-parser.js`：PDF.js 與文字檔解析
+- `js/page-extract.js`：注入網頁執行的結構化擷取器（自給自足函式，供 `chrome.scripting` 序列化）
+- `js/page-metadata.js`：meta 標籤與 JSON-LD 的整理與格式化
+- `js/source-reader.js`：來源切段、大綱、段落讀取與關鍵字搜尋工具
 - `js/history.js` / `js/memory.js`：歷史紀錄與陪伴記憶的清理、上限、匯出與整理
 - `js/avatar/`：Three.js／VRM、Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
 - `js/browser-tools.js`：瀏覽器工具宣告、權限清單、安全 URL 驗證與 mutation 分類
@@ -69,6 +75,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | `search_web` | 以 Tavily 搜尋補充即時來源 | 僅在設定 Tavily API key 時提供；結果以 `WHEN_IDLE` 回傳 |
 | `find_place` | 以 Google 地圖查詢地點、地址、評分與營業狀態 | 僅在設定 Google Maps API key 時提供；可選用目前位置作為 5 公里偏好範圍；結果以 `WHEN_IDLE` 回傳，側欄同時顯示地點卡片 |
 | `analyze_youtube_video` | 分析公開 YouTube 影片與指定時間片段 | 輔助模型（預設 Gemini 3.5 Flash-Lite），非同步執行 |
+| `get_source_outline` / `search_source` / `read_source_section` | 查看來源大綱、搜尋全文、讀取指定段落 | 僅閱讀模式提供；只讀取本機保存的來源，不連網、不讀取網頁 |
 | `set_avatar_emotion` | 設定 Avatar 情緒 | `NON_BLOCKING`，不阻塞語音 |
 | `play_avatar_gesture` | 播放 Avatar 手勢 | `NON_BLOCKING`，不阻塞語音 |
 
@@ -184,6 +191,9 @@ PageAsk/
 │   ├── traditional-chinese.js    # 簡體中文 STT 轉換
 │   ├── browser-tools.js          # 瀏覽器 tools 宣告與安全驗證
 │   ├── source.js                 # 來源標準化與上限
+│   ├── page-extract.js           # 結構化網頁擷取（注入網頁執行）
+│   ├── page-metadata.js          # 頁面 metadata 與 JSON-LD 整理
+│   ├── source-reader.js          # 來源大綱、段落讀取與搜尋工具
 │   ├── storage.js                # settings、memory、history、source
 │   ├── avatar/
 │   │   ├── emotions.js           # Avatar 情緒 tool

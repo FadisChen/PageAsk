@@ -1,5 +1,7 @@
 import { MESSAGE_TYPES, SOURCE_KEY } from "./js/constants.js";
 import { createActiveSource } from "./js/source.js";
+import { extractPageContent } from "./js/page-extract.js";
+import { normalizePageMetadata } from "./js/page-metadata.js";
 import {
   BROWSER_TOOL_DECLARATIONS,
   maxResults,
@@ -86,24 +88,29 @@ async function handleMessage(message, sender) {
   if (message?.type === MESSAGE_TYPES.EXTRACT_PAGE) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) throw new Error("找不到目前作用中的網頁分頁。");
-    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractPageContent });
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractPageContent, args: [{}] });
     const page = injection?.result;
     const source = createActiveSource({
       kind: "web-page",
       title: page?.title || tab.title || "網頁全文",
       url: page?.url || tab.url,
       text: page?.text,
+      structured: true,
+      metadata: normalizePageMetadata(page?.metadata),
     });
     await storeAndAnnounce(source);
     return { source };
   }
 
   if (message?.type === MESSAGE_TYPES.BLOCK_PICKED) {
+    const page = await extractPickedBlock(message, sender);
     const source = createActiveSource({
       kind: "web-block",
       title: message.title || sender.tab?.title || "網頁內容區塊",
       url: message.url || sender.tab?.url,
-      text: message.text,
+      text: page?.text || message.text,
+      structured: Boolean(page),
+      metadata: normalizePageMetadata(page?.metadata),
     });
     await storeAndAnnounce(source);
     return { source };
@@ -121,16 +128,24 @@ async function handleMessage(message, sender) {
   return { status: "ignored" };
 }
 
-// Runs inside the page via chrome.scripting, so it must not reference anything outside itself.
-function extractPageContent() {
-  let best = null;
-  let bestLength = 0;
-  for (const element of document.querySelectorAll("article, main, [role='main']")) {
-    const length = (element.innerText || "").trim().length;
-    if (length > bestLength) { best = element; bestLength = length; }
+const PICKED_ATTRIBUTE = "data-pageask-picked";
+
+// 使用者點選區塊後，以同一套結構化抽取器重新讀取該元素；失敗時退回內容腳本送來的 innerText。
+async function extractPickedBlock(message, sender) {
+  const token = String(message.pickToken || "");
+  if (!sender.tab?.id || !/^[a-z0-9]{8,40}$/.test(token)) return null;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] },
+      func: extractPageContent,
+      args: [{ rootSelector: `[${PICKED_ATTRIBUTE}="${token}"]`, clearPickedAttribute: PICKED_ATTRIBUTE }],
+    });
+    const page = injection?.result;
+    return page?.scope === "block" && page.text?.trim() ? page : null;
+  } catch (error) {
+    console.warn("PageAsk structured block extraction failed:", error.message);
+    return null;
   }
-  const root = best && bestLength > 200 ? best : document.body;
-  return { title: document.title, url: location.href, text: (root?.innerText || "").trim() };
 }
 
 async function executeBrowserTool(name, args) {

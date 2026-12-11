@@ -30,6 +30,8 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_SOURCE_CHARS = 60000;
 export const SOURCE_TOKEN_WARNING_TOKENS = 16000;
 export const MAX_SOURCE_TOKENS = 20000;
+// Text beyond the Live budget is kept for the read_source_section / search_source tools.
+export const MAX_SOURCE_FULL_CHARS = 600000;
 export const MAX_COMPANION_PROMPT_CHARS = 12000;
 export const MAX_MEMORY_CHARS = 4000;
 export const MAX_MEMORY_BUDGET_TOKENS = 12000;

@@ -68,11 +68,15 @@
       return;
     }
     cleanup();
+    // 標記被選取的元素，讓 service worker 以結構化抽取器重新讀取（保留標題、清單與表格）。
+    const pickToken = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    element.setAttribute("data-pageask-picked", pickToken);
     chrome.runtime.sendMessage({
       type: "BLOCK_PICKED",
       title: document.title,
       url: location.href,
       text,
+      pickToken,
     }).catch(() => {});
   }
 

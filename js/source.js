@@ -1,9 +1,11 @@
 import {
   MAX_SOURCE_CHARS,
+  MAX_SOURCE_FULL_CHARS,
   MAX_SOURCE_TOKENS,
   SOURCE_TOKEN_WARNING_TOKENS,
 } from "./constants.js";
 import { estimateTokens, isCjkCharacter } from "./storage.js";
+import { cleanSourceMetadata } from "./page-metadata.js";
 
 const SOURCE_KINDS = new Set(["web-selection", "web-block", "web-page", "file"]);
 
@@ -17,11 +19,20 @@ export function normalizeSourceText(value) {
     .trim();
 }
 
+// 結構化網頁文字（extractPageContent 的輸出）保留行首縮排，讓巢狀清單與程式碼維持層級。
+export function normalizeStructuredText(value) {
+  return String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\t\f\v ]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export function createActiveSource(input, limit = MAX_SOURCE_CHARS, tokenLimit = MAX_SOURCE_TOKENS) {
   if (!input || !SOURCE_KINDS.has(input.kind)) {
     throw new Error("不支援的來源類型。");
   }
-  const normalized = normalizeSourceText(input.text);
+  const normalized = input.structured ? normalizeStructuredText(input.text) : normalizeSourceText(input.text);
   if (!normalized) throw new Error("來源中沒有可供對談的文字。");
 
   const characters = Array.from(normalized);
@@ -29,6 +40,8 @@ export function createActiveSource(input, limit = MAX_SOURCE_CHARS, tokenLimit =
   const originalTokens = estimateSourceTokens(normalized);
   const retained = retainWithinLimits(characters, limit, tokenLimit);
   const url = safePageUrl(input.url);
+  const metadata = cleanSourceMetadata(input.metadata);
+  const truncated = retained.chars < originalChars;
 
   return {
     kind: input.kind,
@@ -41,7 +54,11 @@ export function createActiveSource(input, limit = MAX_SOURCE_CHARS, tokenLimit =
     originalTokens,
     retainedTokens: retained.tokens,
     tokenWarning: retained.tokens >= SOURCE_TOKEN_WARNING_TOKENS,
-    truncated: retained.chars < originalChars,
+    truncated,
+    ...(metadata ? { metadata } : {}),
+    // 超出 Live 上限的部分仍保留，供來源閱讀工具按需讀取。
+    ...(truncated ? { fullText: characters.slice(0, MAX_SOURCE_FULL_CHARS).join("") } : {}),
+    ...(originalChars > MAX_SOURCE_FULL_CHARS ? { fullTextTruncated: true } : {}),
   };
 }
 

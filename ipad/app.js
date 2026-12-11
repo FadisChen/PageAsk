@@ -37,6 +37,14 @@ import { createIndexedDbBackend, createMemoryBackend } from "../js/platform/stor
 import { createCameraSource, createScreenSource } from "../js/screen-share.js";
 import { createActiveSource, estimateSourceTokens } from "../js/source.js";
 import {
+  createSourceToolHandlers,
+  isSourceTool,
+  SOURCE_TOOL_DECLARATIONS,
+  SOURCE_TOOL_SYSTEM_INSTRUCTION,
+  sourceToolLabel,
+  summarizeSourceToolEvent,
+} from "../js/source-reader.js";
+import {
   cleanModelId,
   createMemory,
   clearSource,
@@ -723,13 +731,16 @@ async function startSession() {
     )
     : buildSystemInstruction(state.source, { webSearch });
   const mapsEnabled = Boolean(mapsApiKey);
-  const workspaceInstruction = mapsEnabled ? buildFindPlaceRules({ webSearch }) : "";
+  const readingTools = mode === "reading";
+  const workspaceInstruction = `${readingTools ? SOURCE_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   // 網路搜尋改由 iPad 版自己的 handler 執行，才能把 CORS 失敗轉成清楚的說明。
   const additionalToolDeclarations = [
+    ...(readingTools ? SOURCE_TOOL_DECLARATIONS : []),
     ...(webSearch ? [{ ...WEB_SEARCH_FUNCTION_DECLARATION, behavior: "NON_BLOCKING" }] : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
+    ...(readingTools ? createSourceToolHandlers(() => state.source) : {}),
     ...(webSearch ? createSearchToolHandlers(tavilyApiKey) : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
@@ -1791,9 +1802,10 @@ function renderGenericToolItem(event) {
   const item = document.createElement("div");
   item.className = "tool-item";
   const title = document.createElement("strong");
-  title.textContent = `${event.name || "工具"} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
+  const label = isSourceTool(event.name) ? sourceToolLabel(event.name) : event.name || "工具";
+  title.textContent = `${label} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
   const detail = document.createElement("span");
-  detail.textContent = event.error || "";
+  detail.textContent = isSourceTool(event.name) ? summarizeSourceToolEvent(event) : event.error || "";
   item.append(title, detail);
   return item;
 }
