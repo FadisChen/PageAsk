@@ -768,6 +768,7 @@ async function startSession() {
         avatarController?.playGesture(gesture);
       },
       onTool: handleToolEvent,
+      onLog: (event, detail) => console.info("[live]", new Date().toISOString().slice(11, 23), event, JSON.stringify(detail)),
       onError: (error) => {
         // 背景中斷線不結束對談：回到前景時 handleForeground 會用 resumption handle 重連。
         if (document.visibilityState === "hidden") {

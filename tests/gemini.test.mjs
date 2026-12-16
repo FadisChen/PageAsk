@@ -27,6 +27,7 @@ import {
   runYoutubeVideoAnalysis,
   safeYoutubeUrl,
 } from "../js/gemini.js";
+import { AVATAR_EMOTION_TOOL } from "../js/avatar/emotions.js";
 
 const source = {
   kind: "web-block",
@@ -254,7 +255,8 @@ test("web search function response waits until the model is idle", () => {
     { id: "call-1", name: WEB_SEARCH_FUNCTION_DECLARATION.name },
     { answer: "答案", sources: [{ title: "來源", url: "https://example.com/" }] },
   );
-  assert.equal(response.response.scheduling, "WHEN_IDLE");
+  assert.equal(response.scheduling, "WHEN_IDLE");
+  assert.equal("scheduling" in response.response, false);
   assert.equal(response.response.result, "答案");
 });
 
@@ -268,7 +270,8 @@ test("youtube analysis function response waits until the model is idle", () => {
     { id: "call-1", name: YOUTUBE_FUNCTION_DECLARATION.name },
     { answer: "影片摘要內容" },
   );
-  assert.equal(response.response.scheduling, "WHEN_IDLE");
+  assert.equal(response.scheduling, "WHEN_IDLE");
+  assert.equal("scheduling" in response.response, false);
   assert.equal(response.response.result, "影片摘要內容");
 });
 
@@ -768,4 +771,20 @@ test("auxiliary model can be overridden for model checks, YouTube analysis and m
   await extractMemories("key", [{ role: "user", text: "我喜歡爬山" }], [], fetchImpl, "gemini-custom-1");
   assert.equal(requested.length, 2);
   assert.ok(requested.every((url) => url.includes("/models/gemini-custom-1:generateContent")));
+});
+
+test("SILENT tool responses apply only after the model has spoken in the current turn", () => {
+  const sent = [];
+  const session = new LiveSession({ apiKey: "test" });
+  session.sendToolResponses = (responses) => sent.push(...responses);
+  const callEmotion = () => session.handleMessage({ toolCall: { functionCalls: [{ id: "e", name: AVATAR_EMOTION_TOOL.name, args: { emotion: "happy" } }] } });
+
+  callEmotion();
+  session.handleMessage({ serverContent: { outputTranscription: { text: "你好" } } });
+  callEmotion();
+  session.handleMessage({ serverContent: { turnComplete: true } });
+  callEmotion();
+  clearTimeout(session.turnCompletionTimer);
+
+  assert.deepEqual(sent.map((response) => response.scheduling), ["WHEN_IDLE", "SILENT", "WHEN_IDLE"]);
 });

@@ -637,6 +637,7 @@ async function startSession() {
         avatarController?.playGesture(gesture);
       },
       onTool: handleToolEvent,
+      onLog: (event, detail) => console.info("[live]", new Date().toISOString().slice(11, 23), event, JSON.stringify(detail)),
       onError: (error) => {
         toast(friendlyApiError(error), true);
         void endSession(false, false);
