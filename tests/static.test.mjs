@@ -183,7 +183,7 @@ test("真人 Avatar keeps the shared output-drained controller interface", async
 
 test("真人 Avatar ships every Luna sprite the controller can ask for", async () => {
   const { LUNA_SPRITE_KEYS } = await import("../js/avatar/true-man-avatar-controller.js");
-  assert.equal(LUNA_SPRITE_KEYS.length, 41);
+  assert.equal(LUNA_SPRITE_KEYS.length, 35);
   for (const key of LUNA_SPRITE_KEYS) await readFile(path.join(root, "avatars", "luna", `${key}.webp`));
 });
 

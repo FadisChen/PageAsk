@@ -1,5 +1,5 @@
 // One-off generator: node ipad/scripts/make-icons.mjs
-// Crops Luna's face from avatars/luna/neutral_open.webp onto a solid background with Playwright.
+// Crops Luna's face from avatars/luna/neutral_closed.webp onto a solid background with Playwright.
 // The PNG output in ipad/public/icons is committed; the build never regenerates it.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -23,7 +23,7 @@ const icons = [
   { file: "icon-maskable-512.png", size: 512, scale: 0.78 },
 ];
 
-const source = (await readFile(resolve(root, "avatars/luna/neutral_open.webp"))).toString("base64");
+const source = (await readFile(resolve(root, "avatars/luna/neutral_closed.webp"))).toString("base64");
 const browser = await chromium.launch();
 try {
   await mkdir(outDir, { recursive: true });

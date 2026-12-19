@@ -58,7 +58,7 @@ test("ipad bundles exclude three.js, VRM and chrome.* calls", async () => {
 
 test("ipad build ships Luna and pdf.js but not the VRM avatar", async () => {
   assert.equal(await exists(resolve(dist, "avatars/sha.vrm")), false);
-  assert.equal(await exists(resolve(dist, "avatars/luna/neutral_open.webp")), true);
+  assert.equal(await exists(resolve(dist, "avatars/luna/neutral_closed.webp")), true);
   assert.equal(await exists(resolve(dist, "avatars/luna/SOURCE.md")), false);
   assert.equal(await exists(resolve(dist, "vendor/pdf.min.js")), true);
   assert.equal(await exists(resolve(dist, "vendor/pdf.worker.min.js")), true);
@@ -71,7 +71,7 @@ test("service worker precaches the shell and every built file", async () => {
   assert.ok(precache.includes("./"));
   assert.ok(precache.includes("./index.html"));
   assert.ok(precache.includes("./manifest.webmanifest"));
-  assert.ok(precache.includes("./avatars/luna/neutral_open.webp"));
+  assert.ok(precache.includes("./avatars/luna/neutral_closed.webp"));
   const files = (await listFiles(dist)).map((file) => `./${relative(dist, file).split(sep).join("/")}`);
   for (const file of files.filter((name) => name !== "./sw.js")) {
     assert.ok(precache.includes(file), `precache is missing ${file}`);

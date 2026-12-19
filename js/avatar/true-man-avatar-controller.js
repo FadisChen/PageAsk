@@ -1,13 +1,13 @@
 import { AVATAR_EMOTIONS, AVATAR_EMOTION_HOLD_SECONDS } from "./emotions.js";
-import { LipLevel, LunaGeometry, LunaLayers, LunaMesh, LunaMotion, LunaMotionConfig, lipShape, selectFace, selectMouth } from "./luna-motion.js";
+import { LipLevel, LunaGeometry, LunaLayers, LunaMesh, LunaMotion, LunaMotionConfig, lipShape, OWN_TALK, selectFace, selectMouth } from "./luna-motion.js";
 
 const DEFAULT_STATE = "idle";
 const { W, H } = LunaGeometry;
-const MOUTH_KEYS = ["mouth_small", "mouth_mid", "mouth_large"];
-export const LUNA_SPRITE_KEYS = Object.freeze([
-  ...AVATAR_EMOTIONS.flatMap((name) => [`${name}_closed`, `${name}_open`, `${name}_blink`]),
-  "neutral_look_left", "neutral_look_right", ...MOUTH_KEYS,
-]);
+export const LUNA_SPRITE_KEYS = Object.freeze([...new Set([
+  ...AVATAR_EMOTIONS.flatMap((name) => [`${name}_closed`, `${name}_blink`]),
+  "neutral_look_left", "neutral_look_right",
+  ...["neutral", ...OWN_TALK].flatMap((face) => [1, 2, 3].map((shape) => selectMouth(face, shape))),
+])]);
 // How long after the last words heard from the user she keeps listening attentively.
 const USER_SPEECH_LINGER_SECONDS = 1.2;
 // Gesture curves were made for a chest pivot on a 1163px-wide portrait; the mesh turns the head at the neck.
@@ -191,8 +191,7 @@ export class TrueManAvatarController {
     // Only a calm, silent, neutral face looks around.
     const idleGaze = !this.reducedMotion && !isSpeaking && !listening && !this.searching && face === "neutral" &&
       (this.state === "idle" || this.state === "listening");
-    const mouth = selectMouth(face, isSpeaking, this.mouthShape);
-    this.layers.step(dt, face, mouth.open, mouth.lips, this.motion.gazeDir(idleGaze));
+    this.layers.step(dt, face, this.mouthShape, this.motion.gazeDir(idleGaze));
     this.blink = this.reducedMotion ? 0 : this.motion.blinkAmount;
     this.compose();
     this.render();
@@ -203,7 +202,7 @@ export class TrueManAvatarController {
     if (!this.loaded) return;
     const layers = this.layers;
     const q = (value) => Math.round(value * 255);
-    const key = [layers.cur, layers.prev, q(layers.fade), q(layers.open), ...layers.mouth.map(q), q(layers.look), layers.lookDir, q(this.blink)].join();
+    const key = [layers.cur, layers.prev, q(layers.fade), q(layers.mouth), q(layers.look), layers.lookDir, q(this.blink)].join();
     if (key === this.drawnKey) return;
     this.drawnKey = key;
     this.textureDirty = true;
@@ -228,9 +227,12 @@ export class TrueManAvatarController {
       mix(`${layers.cur}_closed`, layers.crossfade);
     } else over(`${layers.cur}_closed`, 1);
     if (layers.look > 0.003) mix(layers.lookDir < 0 ? "neutral_look_left" : "neutral_look_right", layers.look);
-    if (layers.open > 0.003) mix(`${layers.cur}_open`, layers.open);
     if (this.blink > 0.003) mix(`${layers.cur}_blink`, this.blink);
-    layers.mouth.forEach((alpha, i) => { if (alpha > 0.003) over(MOUTH_KEYS[i], alpha); });
+    // Draw the lower level opaque so the closed lips cannot bleed through.
+    const lower = Math.floor(layers.mouth);
+    const fraction = layers.mouth - lower;
+    if (lower) over(selectMouth(layers.cur, lower), 1);
+    if (fraction > 0.003) over(selectMouth(layers.cur, lower + 1), fraction);
     context.globalAlpha = 1;
     context.globalCompositeOperation = "source-over";
   }

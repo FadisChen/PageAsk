@@ -84,10 +84,10 @@ test("the eyes only look at the pointer or glance while idle", () => {
 
 test("a new face dissolves in over about a fifth of a second", () => {
   const layers = new LunaLayers("neutral");
-  layers.step(0.016, "happy", false, 0, 0);
+  layers.step(0.016, "happy", 0, 0);
   assert.ok(layers.fade < 1);
   assert.equal(layers.prev, "neutral");
-  for (let i = 0; i < 12; i += 1) layers.step(0.016, "happy", false, 0, 0);
+  for (let i = 0; i < 12; i += 1) layers.step(0.016, "happy", 0, 0);
   assert.equal(layers.crossfade, 1);
 });
 
@@ -97,10 +97,33 @@ test("faces follow Deskmate's rules", () => {
   assert.equal(selectFace({ ...base, shy: true, searching: true }), "embarrassed");
   assert.equal(selectFace({ ...base, searching: true }), "thoughtful");
   assert.equal(selectFace({ ...base, searching: true, emotion: "happy" }), "happy");
-  assert.deepEqual(selectMouth("neutral", true, 2), { open: false, lips: 2 });
-  assert.deepEqual(selectMouth("excited", true, 2), { open: true, lips: 0 });
-  assert.deepEqual(selectMouth("excited", true, 1), { open: false, lips: 0 });
-  assert.deepEqual(selectMouth("neutral", false, 3), { open: false, lips: 0 });
+});
+
+test("speech uses three distinct overlays and returns to the closed face", () => {
+  for (const face of ["excited", "amused", "surprised", "neutral", "happy"]) {
+    const prefix = { neutral: "mouth", happy: "mouth", surprised: "surprised" }[face] ?? "smile";
+    assert.deepEqual([0, 1, 2, 3].map((shape) => selectMouth(face, shape)),
+      [null, `${prefix}_small`, `${prefix}_mid`, `${prefix}_large`]);
+    const layers = new LunaLayers(face);
+    for (const shape of [1, 2, 3, 2, 1, 0]) {
+      for (let i = 0; i < 20; i += 1) layers.step(0.02, face, shape, 0);
+      assert.equal(Math.round(layers.mouth), shape);
+    }
+  }
+});
+
+test("a fast change in volume moves through intermediate mouth openings in order", () => {
+  const layers = new LunaLayers("amused");
+  for (const target of [3, 0]) {
+    const levels = new Set();
+    for (let i = 0; i < 20; i += 1) {
+      const previous = layers.mouth;
+      layers.step(0.016, "amused", target, 0);
+      assert.ok(Math.abs(target - layers.mouth) < Math.abs(target - previous));
+      levels.add(Math.round(layers.mouth));
+    }
+    assert.deepEqual([...levels], target ? [1, 2, 3] : [2, 1, 0]);
+  }
 });
 
 test("lip shapes have hysteresis", () => {

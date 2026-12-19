@@ -270,7 +270,7 @@ LiveSession 已經支援 `additionalToolDeclarations` 和 `toolHandlers`，iPad 
 
 ### 圖示
 
-用 `ipad/scripts/make-icons.mjs` 搭配 Playwright（環境已預裝 Chromium，`require('playwright')` 可直接使用），以 `avatars/luna/neutral_open.webp` 的臉部裁切加上純色背景，輸出各尺寸 PNG。產物要 commit，build 時不重新產生。
+用 `ipad/scripts/make-icons.mjs` 搭配 Playwright（環境已預裝 Chromium，`require('playwright')` 可直接使用），以 `avatars/luna/neutral_closed.webp` 的臉部裁切加上純色背景，輸出各尺寸 PNG。產物要 commit，build 時不重新產生。
 
 ### Service Worker：`sw.js`
 
@@ -332,7 +332,7 @@ jobs:
 - `tests/ipad-build.test.mjs`：執行 `npm run build:ipad` 後檢查：
   - `ipad/dist/index.html` 存在，manifest 可解析且欄位正確。
   - 所有 JS bundle 都不含 `three`／`VRMLoaderPlugin`／`chrome.`。
-  - 沒有 `sha.vrm`；有 `avatars/luna/neutral_open.webp`。
+  - 沒有 `sha.vrm`；有 `avatars/luna/neutral_closed.webp`。
   - `sw.js` 的 precache 清單涵蓋 index.html 與所有 bundle。
 - 既有測試全部維持通過。
 

@@ -165,16 +165,15 @@ export class LunaMotion {
 export class LunaLayers {
   constructor(initial) {
     this.cur = initial; this.prev = initial; this.fade = 1;
-    this.open = 0; this.mouth = [0, 0, 0]; this.look = 0; this.lookDir = 1;
+    this.mouth = 0; this.look = 0; this.lookDir = 1;
   }
 
-  /** mouthIdx is the 1-based overlay (1..3) or 0; lookDirTarget -1/1 for a glance sprite or 0. */
-  step(dt, expression, openOn, mouthIdx, lookDirTarget) {
+  /** mouthIdx is the 1-based overlay (1..3) or 0; mouth eases through the levels in between. lookDirTarget -1/1 for a glance sprite or 0. */
+  step(dt, expression, mouthIdx, lookDirTarget) {
     if (expression !== this.cur) { this.prev = this.cur; this.cur = expression; this.fade = 0; }
     this.fade = Math.min(1, this.fade + dt / (C.FADE_MS / 1000));
     const mouthRate = 1000 / C.MOUTH_FADE_MS;
-    this.open = approach(this.open, openOn ? 1 : 0, mouthRate, dt);
-    this.mouth = this.mouth.map((value, i) => approach(value, mouthIdx === i + 1 ? 1 : 0, mouthRate, dt));
+    this.mouth = approach(this.mouth, mouthIdx, mouthRate, dt);
     if (lookDirTarget !== 0) this.lookDir = lookDirTarget;
     this.look = approach(this.look, lookDirTarget !== 0 ? 1 : 0, 1000 / C.LOOK_FADE_MS, dt);
   }
@@ -266,11 +265,13 @@ export function selectFace({ emotion, shy, searching, listening, speaking }) {
   return emotion;
 }
 
-/** Which talking layers a lip shape (0..3) turns on for a face. */
-export function selectMouth(face, speaking, shape) {
-  if (!speaking) return { open: false, lips: 0 };
-  if (OWN_TALK.includes(face)) return { open: shape >= 2, lips: 0 };
-  return { open: false, lips: shape };
+const MOUTH_SIZES = ["small", "mid", "large"];
+
+/** The mouth sprite for a lip shape (1..3), or null when closed. The wide smiles share one closed mouth, so they share its speech frames; surprised keeps its round one. */
+export function selectMouth(face, shape) {
+  if (!shape) return null;
+  const prefix = face === "surprised" ? face : OWN_TALK.includes(face) ? "smile" : "mouth";
+  return `${prefix}_${MOUTH_SIZES[shape - 1]}`;
 }
 
 const SHAPE_UP = [0.12, 0.35, 0.65];
@@ -297,8 +298,9 @@ export class LipLevel {
   next(rms, dt = LEVEL_FRAME_SECONDS) {
     const frames = dt / LEVEL_FRAME_SECONDS;
     this.peak = Math.max(this.peak * 0.998 ** frames, rms);
-    const target = rms < this.peak * 0.12 ? 0 : Math.min(1, rms / (this.peak * 0.8));
-    const rate = target > this.level ? 0.7 : 0.25;
+    // Map the audible range to 0..1 so ordinary syllables leave room for louder vowels.
+    const target = Math.max(0, (rms / this.peak - 0.12) / 0.88);
+    const rate = target > this.level ? 0.7 : 0.5;
     this.level += (target - this.level) * (1 - (1 - rate) ** frames);
     return this.level;
   }
