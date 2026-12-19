@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  LipLevel, LunaLayers, LunaMesh, LunaMotion, lipShape, selectFace, selectMouth,
+  LipLevel, LunaLayers, LunaMesh, LunaMotion, lipShape, mouthLimit, selectFace, selectMouth,
 } from "../js/avatar/luna-motion.js";
 
 function seeded(seed = 7) {
@@ -100,8 +100,8 @@ test("faces follow Deskmate's rules", () => {
 });
 
 test("speech uses three distinct overlays and returns to the closed face", () => {
-  for (const face of ["excited", "amused", "surprised", "neutral", "happy"]) {
-    const prefix = { neutral: "mouth", happy: "mouth", surprised: "surprised" }[face] ?? "smile";
+  for (const face of ["surprised", "neutral", "happy"]) {
+    const prefix = face === "surprised" ? "surprised" : "mouth";
     assert.deepEqual([0, 1, 2, 3].map((shape) => selectMouth(face, shape)),
       [null, `${prefix}_small`, `${prefix}_mid`, `${prefix}_large`]);
     const layers = new LunaLayers(face);
@@ -110,6 +110,15 @@ test("speech uses three distinct overlays and returns to the closed face", () =>
       assert.equal(Math.round(layers.mouth), shape);
     }
   }
+});
+
+test("excited and amused stop at the mid smile", () => {
+  for (const face of ["excited", "amused"]) {
+    assert.equal(mouthLimit(face), 2);
+    assert.deepEqual([0, 1, 2, 3].map((shape) => selectMouth(face, shape)), [null, "smile_small", "smile_mid", "smile_mid"]);
+  }
+  assert.equal(mouthLimit("neutral"), 3);
+  assert.equal(mouthLimit("surprised"), 3);
 });
 
 test("a fast change in volume moves through intermediate mouth openings in order", () => {

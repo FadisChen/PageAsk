@@ -1,5 +1,5 @@
 import { AVATAR_EMOTIONS, AVATAR_EMOTION_HOLD_SECONDS } from "./emotions.js";
-import { LipLevel, LunaGeometry, LunaLayers, LunaMesh, LunaMotion, LunaMotionConfig, lipShape, OWN_TALK, selectFace, selectMouth } from "./luna-motion.js";
+import { LipLevel, LunaGeometry, LunaLayers, LunaMesh, LunaMotion, LunaMotionConfig, lipShape, mouthLimit, OWN_TALK, selectFace, selectMouth } from "./luna-motion.js";
 
 const DEFAULT_STATE = "idle";
 const { W, H } = LunaGeometry;
@@ -191,7 +191,7 @@ export class TrueManAvatarController {
     // Only a calm, silent, neutral face looks around.
     const idleGaze = !this.reducedMotion && !isSpeaking && !listening && !this.searching && face === "neutral" &&
       (this.state === "idle" || this.state === "listening");
-    this.layers.step(dt, face, this.mouthShape, this.motion.gazeDir(idleGaze));
+    this.layers.step(dt, face, Math.min(this.mouthShape, mouthLimit(face)), this.motion.gazeDir(idleGaze));
     this.blink = this.reducedMotion ? 0 : this.motion.blinkAmount;
     this.compose();
     this.render();
