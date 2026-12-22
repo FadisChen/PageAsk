@@ -68,8 +68,8 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | `search_web` | 以 Tavily 搜尋補充即時來源 | 僅在設定 Tavily API key 時提供；結果以 `WHEN_IDLE` 回傳 |
 | `find_place` | 以 Google 地圖查詢地點、地址、評分與營業狀態 | 僅在設定 Google Maps API key 時提供；可選用目前位置作為 5 公里偏好範圍；結果以 `WHEN_IDLE` 回傳，側欄同時顯示地點卡片 |
 | `analyze_youtube_video` | 分析公開 YouTube 影片與指定時間片段 | 輔助模型（預設 Gemini 3.5 Flash-Lite），非同步執行 |
-| `set_avatar_emotion` | 設定 Avatar 情緒 | `NON_BLOCKING`，不阻塞語音 |
-| `play_avatar_gesture` | 播放 Avatar 手勢 | `NON_BLOCKING`，不阻塞語音 |
+| `set_avatar_emotion` | 設定 Avatar 情緒 | `BLOCKING`，回覆立即回傳，避免重複回答 |
+| `play_avatar_gesture` | 播放 Avatar 手勢 | `BLOCKING`，回覆立即回傳，避免重複回答 |
 
 ### Side panel Workspace Tools
 
@@ -223,7 +223,7 @@ npm run build
 
 - PCM 音訊轉換、AudioWorklet 與文字模式
 - 檔案解析、PDF 頁序、來源大小與 URL 驗證
-- Gemini 4 Live setup、VAD、compression、resumption、重連與 `NON_BLOCKING` tools
+- Gemini 4 Live setup、VAD、compression、resumption、重連與 tools（Avatar 為 `BLOCKING`，其餘 `NON_BLOCKING`）
 - 網路搜尋、YouTube、`WHEN_IDLE` function response 與取消流程
 - Avatar tools 靜默執行、字幕工具資訊過濾
 - optional permissions、瀏覽器工具安全 URL 與 mutation confirmation

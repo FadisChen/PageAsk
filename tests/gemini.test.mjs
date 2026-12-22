@@ -28,6 +28,7 @@ import {
   safeYoutubeUrl,
 } from "../js/gemini.js";
 import { AVATAR_EMOTION_TOOL } from "../js/avatar/emotions.js";
+import { AVATAR_GESTURE_TOOL } from "../js/avatar/gestures.js";
 
 const source = {
   kind: "web-block",
@@ -226,8 +227,8 @@ test("Gemini 4 Live setup enables audio, transcripts, VAD, compression, resumpti
   );
   assert.equal(setup.tools[0].functionDeclarations[0].behavior, "NON_BLOCKING");
   assert.equal(setup.tools[0].functionDeclarations[1].behavior, "NON_BLOCKING");
-  assert.equal(setup.tools[0].functionDeclarations[2].behavior, "NON_BLOCKING");
-  assert.equal(setup.tools[0].functionDeclarations[3].behavior, "NON_BLOCKING");
+  assert.equal(setup.tools[0].functionDeclarations[2].behavior, "BLOCKING");
+  assert.equal(setup.tools[0].functionDeclarations[3].behavior, "BLOCKING");
   assert.equal("thinkingConfig" in setup.generationConfig, false);
 });
 
@@ -773,18 +774,18 @@ test("auxiliary model can be overridden for model checks, YouTube analysis and m
   assert.ok(requested.every((url) => url.includes("/models/gemini-custom-1:generateContent")));
 });
 
-test("SILENT tool responses apply only after the model has spoken in the current turn", () => {
+test("Avatar tools block the model and are answered without scheduling", () => {
+  assert.equal(AVATAR_EMOTION_TOOL.behavior, "BLOCKING");
+  assert.equal(AVATAR_GESTURE_TOOL.behavior, "BLOCKING");
   const sent = [];
   const session = new LiveSession({ apiKey: "test" });
   session.sendToolResponses = (responses) => sent.push(...responses);
-  const callEmotion = () => session.handleMessage({ toolCall: { functionCalls: [{ id: "e", name: AVATAR_EMOTION_TOOL.name, args: { emotion: "happy" } }] } });
+  session.handleMessage({ toolCall: { functionCalls: [
+    { id: "e", name: AVATAR_EMOTION_TOOL.name, args: { emotion: "happy" } },
+    { id: "g", name: AVATAR_GESTURE_TOOL.name, args: { gesture: "nod" } },
+    { id: "bad", name: AVATAR_EMOTION_TOOL.name, args: {} },
+  ] } });
 
-  callEmotion();
-  session.handleMessage({ serverContent: { outputTranscription: { text: "你好" } } });
-  callEmotion();
-  session.handleMessage({ serverContent: { turnComplete: true } });
-  callEmotion();
-  clearTimeout(session.turnCompletionTimer);
-
-  assert.deepEqual(sent.map((response) => response.scheduling), ["WHEN_IDLE", "SILENT", "WHEN_IDLE"]);
+  assert.equal(sent.length, 3);
+  assert.ok(sent.every((response) => !("scheduling" in response)));
 });

@@ -5,7 +5,7 @@ export const AVATAR_GESTURES = Object.freeze([
 
 export const AVATAR_GESTURE_TOOL = Object.freeze({
   name: "play_avatar_gesture",
-  behavior: "NON_BLOCKING",
+  behavior: "BLOCKING",
   description: "依照即將說出的內容選擇一個自然動作。每個回覆最多呼叫一次，沒有適合情境就不呼叫。",
   parameters: {
     type: "OBJECT",

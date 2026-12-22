@@ -503,7 +503,7 @@ export function createToolFunctionResponse(call, response, scheduling = "WHEN_ID
     id: call.id,
     name: call.name,
     response: response && typeof response === "object" ? response : { result: response },
-    scheduling,
+    ...(scheduling && { scheduling }),
   };
 }
 
@@ -534,7 +534,6 @@ export class LiveSession {
     this.modelTranscript = "";
     this.rawModelTranscript = "";
     this.autoContinueCount = 0;
-    this.turnHadOutput = false;
     this.turnCompletionTimer = null;
     this.messageQueue = Promise.resolve();
     this.sourceContext = null;
@@ -639,7 +638,6 @@ export class LiveSession {
     const socket = new WebSocket(`${WS_BASE}?key=${encodeURIComponent(this.config.apiKey)}`);
     this.socket = socket;
     this.messageQueue = Promise.resolve();
-    this.turnHadOutput = false;
     socket.onopen = () => socket.send(JSON.stringify(this.setupMessage()));
     socket.onmessage = (event) => this.queueRawMessage(socket, event.data);
     socket.onerror = () => this.callbacks.onDebug?.("WebSocket 發生錯誤。");
@@ -678,7 +676,6 @@ export class LiveSession {
     if (!value || !this.ready) return false;
     if (this.turnCompletionTimer) this.finishPendingTurn();
     this.autoContinueCount = 0;
-    this.turnHadOutput = false;
     this.send({
       clientContent: {
         turns: [{ role: "user", parts: [{ text: value }] }],
@@ -743,7 +740,6 @@ export class LiveSession {
           this.callbacks.onAudio?.(base64ToBytes(part.inlineData.data));
         }
       }
-      if (receivedAudio || content.outputTranscription?.text) this.turnHadOutput = true;
       if (receivedAudio) this.callbacks.onStatus?.("speaking");
       const inputText = toTraditionalChinese(content.inputTranscription?.text);
       if (inputText) this.callbacks.onUserTranscript?.(inputText);
@@ -758,7 +754,6 @@ export class LiveSession {
       }
       if (content.interrupted) {
         this.log("interrupted", { modelChars: this.rawModelTranscript.length });
-        this.turnHadOutput = false;
         clearTimeout(this.turnCompletionTimer);
         this.turnCompletionTimer = null;
         this.modelTranscript = "";
@@ -769,7 +764,6 @@ export class LiveSession {
       }
       if (content.turnComplete) {
         this.log("turnComplete", { modelChars: this.rawModelTranscript.length });
-        this.turnHadOutput = false;
         this.scheduleTurnCompletion();
       }
       const cancelled = content.toolCallCancellation?.ids || content.cancelledFunctionCallIds;
@@ -779,7 +773,7 @@ export class LiveSession {
     if (message.toolCall?.functionCalls?.length) {
       this.log("toolCall", { calls: message.toolCall.functionCalls.map(({ id, name }) => ({ id, name })) });
       // 同一則 toolCall 中能立即完成的結果（Avatar 表情、動作等）合併成一則 toolResponse：
-      // 非同步 tool 的每則回覆都可能讓 Gemini 再產生一段話，分開送會造成重複發言。
+      // 每則回覆都可能讓 Gemini 再產生一段話，分開送會造成重複發言。
       // 需要等待的 tool（網路搜尋、YouTube、自訂 handler）完成時仍各自送出。
       this.toolResponseBatch = [];
       try {
@@ -811,21 +805,21 @@ export class LiveSession {
   handleAvatarEmotionCall(call) {
     const normalized = normalizeAvatarEmotion(call.args);
     if (!normalized.ok) {
-      this.queueToolResponse(createToolFunctionResponse(call, { error: normalized.error }, "SILENT"));
+      this.queueToolResponse(createToolFunctionResponse(call, { error: normalized.error }, null));
       return;
     }
     this.callbacks.onEmotion?.(normalized.emotion);
-    this.queueToolResponse(createToolFunctionResponse(call, { result: "已更新 Avatar 表情。" }, "SILENT"));
+    this.queueToolResponse(createToolFunctionResponse(call, { result: "已更新 Avatar 表情。" }, null));
   }
 
   handleAvatarGestureCall(call) {
     const normalized = normalizeAvatarGesture(call.args);
     if (!normalized.ok) {
-      this.queueToolResponse(createToolFunctionResponse(call, { error: normalized.error }, "SILENT"));
+      this.queueToolResponse(createToolFunctionResponse(call, { error: normalized.error }, null));
       return;
     }
     this.callbacks.onGesture?.(normalized.gesture);
-    this.queueToolResponse(createToolFunctionResponse(call, { result: "已播放 Avatar 動作。" }, "SILENT"));
+    this.queueToolResponse(createToolFunctionResponse(call, { result: "已播放 Avatar 動作。" }, null));
   }
 
   async handleCustomToolCall(call, handler) {
@@ -921,8 +915,6 @@ export class LiveSession {
   }
 
   queueToolResponse(response) {
-    // 模型常先呼叫工具、還沒開口；這時 SILENT 會讓整回合沒有回答，改用 WHEN_IDLE 讓它接著說。
-    if (response.scheduling === "SILENT" && !this.turnHadOutput) response.scheduling = "WHEN_IDLE";
     if (this.toolResponseBatch) this.toolResponseBatch.push(response);
     else this.sendToolResponses([response]);
   }
