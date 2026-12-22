@@ -2,7 +2,6 @@ import { BrowserAudioEngine } from "./js/audio.js";
 import { AvatarStateMachine } from "./js/avatar/state-machine.js";
 import { LipSyncAnalyzer } from "./js/avatar/lip-sync.js";
 import { TrueManAvatarController } from "./js/avatar/true-man-avatar-controller.js";
-import { VrmAvatarController } from "./js/avatar/vrm-avatar-controller.js";
 import {
   BROWSER_TOOL_DECLARATIONS,
   BROWSER_TOOL_ORIGINS,
@@ -126,7 +125,7 @@ const elements = Object.fromEntries([
   "sourceSection", "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
   "sourceLink", "sourceWarning", "pageButton", "pickBlockButton", "uploadButton", "fileInput", "clearSourceButton",
   "sourceActions", "sourceMenuButton", "sourceMenuList",
-  "conversationHeading", "connectionPill", "connectionText", "voiceStage", "levelBar", "avatarCanvas", "trueManAvatarCanvas", "avatarFallback",
+  "conversationHeading", "connectionPill", "connectionText", "voiceStage", "levelBar", "trueManAvatarCanvas", "avatarFallback",
   "enableBrowserToolsButton",
   "sourceDetailsButton", "sourceSummaryTitle", "sourceDialog", "sourceCloseButton",
   "captionText", "transcriptButton", "transcriptDialog", "transcriptCloseButton", "latestTranscriptButton",
@@ -136,7 +135,7 @@ const elements = Object.fromEntries([
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsVoiceName", "settingsAuxiliaryModel", "settingsTrueManMode", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsTestButton", "settingsTestStatus",
+  "settingsVoiceName", "settingsAuxiliaryModel", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
   "saveNewMemoryButton", "cancelNewMemoryButton", "memoryList",
@@ -147,9 +146,6 @@ let microphonePermissionStatus = null;
 let transcriptRenderPending = false;
 let followTranscript = true;
 let avatarController = null;
-let avatarControllerMode = null;
-let avatarLoadToken = 0;
-let avatarSwitching = false;
 let lipSync = null;
 let avatarFrameTime = performance.now();
 let avatarPendingDelta = 0;
@@ -329,88 +325,54 @@ async function clearCurrentSource() {
 }
 
 async function initializeAvatar() {
-  const requestedMode = state.settings.avatarMode;
   try {
-    const controller = await prepareAvatarController(requestedMode);
-    commitAvatarController(controller, requestedMode);
+    const controller = await prepareAvatarController();
+    commitAvatarController(controller);
   } catch (error) {
     console.warn("PageAsk Avatar 初始化失敗：", error.message);
-    if (requestedMode !== "vrm") {
-      try {
-        const fallback = await prepareAvatarController("vrm");
-        commitAvatarController(fallback, "vrm");
-        state.settings = await saveSettings({ ...state.settings, avatarMode: "vrm" });
-        toast("真人模式素材無法載入，已暫時切回 VRM Avatar。", true);
-      } catch (fallbackError) {
-        console.warn("PageAsk VRM Avatar fallback 失敗：", fallbackError.message);
-      }
-    }
-    if (!avatarController) {
-      elements.avatarFallback.classList.remove("is-hidden");
-      elements.avatarFallback.querySelector("span:last-child").textContent = "語音模式";
-    }
+    elements.avatarFallback.classList.remove("is-hidden");
+    elements.avatarFallback.querySelector("span:last-child").textContent = "語音模式";
   }
-  renderAvatarSurface();
   requestAnimationFrame(updateAvatarFrame);
 }
 
-async function prepareAvatarController(mode) {
-  const requestToken = ++avatarLoadToken;
+async function prepareAvatarController() {
   let loadError = null;
-  const canvas = mode === "true-man" ? elements.trueManAvatarCanvas : elements.avatarCanvas;
-  const controller = mode === "true-man"
-    ? new TrueManAvatarController(canvas, {
-      onLoading: (progress) => showAvatarLoading(mode, progress, requestToken),
-      onError: (error) => { loadError = error; showAvatarError(mode, error, requestToken); },
-    })
-    : new VrmAvatarController(canvas, {
-      onLoading: (progress) => showAvatarLoading(mode, progress, requestToken),
-      onError: (error) => { loadError = error; showAvatarError(mode, error, requestToken); },
-    });
-  const modelUrl = mode === "true-man"
-    ? chrome.runtime.getURL("avatars/luna/")
-    : chrome.runtime.getURL("avatars/sha.vrm");
-  const loaded = await controller.load(modelUrl);
-  if (requestToken !== avatarLoadToken) {
-    controller.dispose();
-    return null;
-  }
+  const controller = new TrueManAvatarController(elements.trueManAvatarCanvas, {
+    onLoading: (progress) => showAvatarLoading(progress),
+    onError: (error) => { loadError = error; showAvatarError(error); },
+  });
+  const loaded = await controller.load(chrome.runtime.getURL("avatars/luna/"));
   if (!loaded) {
     controller.dispose();
-    throw loadError || new Error(`${mode === "true-man" ? "真人" : "VRM"} Avatar 載入失敗。`);
+    throw loadError || new Error("Luna Avatar 載入失敗。");
   }
   return controller;
 }
 
-function commitAvatarController(controller, mode) {
-  if (!controller) throw new Error("Avatar controller 建立失敗。");
-  const previous = avatarController;
+function commitAvatarController(controller) {
   avatarController = controller;
-  avatarControllerMode = mode;
   avatarController.setState(avatarStateMachine.state);
   avatarController.resetAnimation?.();
   avatarPendingDelta = 0;
-  renderAvatarSurface();
   avatarController.resize?.();
   elements.avatarFallback.classList.add("is-hidden");
-  previous?.dispose();
 }
 
-function showAvatarLoading(mode, progress, requestToken) {
-  if (requestToken !== avatarLoadToken || avatarController) return;
+function showAvatarLoading(progress) {
+  if (avatarController) return;
   elements.avatarFallback.classList.remove("is-hidden");
-  const label = mode === "true-man" ? "真人 Avatar" : "Avatar";
-  elements.avatarFallback.querySelector("span:last-child").textContent = `${label} ${Math.round(progress * 100)}%`;
+  elements.avatarFallback.querySelector("span:last-child").textContent = `Luna ${Math.round(progress * 100)}%`;
 }
 
-function showAvatarError(mode, error, requestToken) {
-  if (requestToken !== avatarLoadToken || avatarController) return;
+function showAvatarError(error) {
+  if (avatarController) return;
   elements.avatarFallback.classList.remove("is-hidden");
   elements.avatarFallback.querySelector("span:last-child").textContent = "Avatar 無法載入";
-  console.warn(`PageAsk ${mode === "true-man" ? "真人" : "VRM"} Avatar:`, error.message);
+  console.warn("PageAsk Luna Avatar:", error.message);
 }
 
-// Luna turns toward the pointer and shrinks back when touched; the VRM canvas keeps its own drag controls.
+// Luna turns toward the pointer and shrinks back when touched.
 function followAvatarPointer(event) {
   if (!avatarController?.setAim) return;
   const rect = elements.trueManAvatarCanvas.getBoundingClientRect();
@@ -663,7 +625,6 @@ async function openSettings() {
   elements.settingsMapsUseLocation.checked = state.settings.mapsUseLocation;
   elements.settingsVoiceName.value = state.settings.voiceName;
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
-  elements.settingsTrueManMode.checked = state.settings.avatarMode === "true-man";
   elements.settingsShowCaption.checked = state.settings.showCaption;
   elements.settingsProactiveVideo.checked = state.settings.proactiveVideo;
   elements.settingsTextOnly.checked = state.settings.textOnly;
@@ -812,7 +773,9 @@ async function testAndSaveSettings() {
     });
     if (next.tavilyApiKey) await checkTavilyKey(next.tavilyApiKey);
     if (next.mapsApiKey) await checkMapsKey(next.mapsApiKey);
-    state.settings = await saveSettingsWithAvatar(next);
+    state.settings = await saveSettings(next);
+    renderMicrophonePermission(microphonePermissionStatus?.state || "unknown");
+    renderAll();
     showSettingsTestStatus("Live 連線成功，設定已儲存。", false, true);
     if (state.memoryProcessing) return;
     const fitted = await saveMemoriesWithinBudget(state.memories, state.settings.companionMemoryBudgetTokens);
@@ -826,39 +789,18 @@ async function testAndSaveSettings() {
   }
 }
 
-async function saveSettingsWithAvatar(next) {
-  let prepared = null;
-  avatarSwitching = true;
-  renderAll();
-  try {
-    if (next.avatarMode !== state.settings.avatarMode) {
-      prepared = await prepareAvatarController(next.avatarMode);
-    }
-    const saved = await saveSettings(next);
-    if (prepared) commitAvatarController(prepared, next.avatarMode);
-    state.settings = saved;
-    renderMicrophonePermission(microphonePermissionStatus?.state || "unknown");
-    return saved;
-  } catch (error) {
-    prepared?.dispose();
-    throw error;
-  } finally {
-    avatarSwitching = false;
-    renderAll();
-  }
-}
-
 async function submitSettings(event) {
   event.preventDefault();
   const next = readSettingsForm();
   if (!next) return;
   try {
-    state.settings = await saveSettingsWithAvatar(next);
+    state.settings = await saveSettings(next);
   } catch (error) {
-    showSettingsTestStatus(error.message || "Avatar 模式切換失敗。", true);
-    toast(error.message || "Avatar 模式切換失敗，設定未儲存。", true);
+    showSettingsTestStatus(error.message || "設定儲存失敗。", true);
+    toast(error.message || "設定儲存失敗，設定未儲存。", true);
     return;
   }
+  renderMicrophonePermission(microphonePermissionStatus?.state || "unknown");
   closeSettings();
   if (state.memoryProcessing) {
     renderAll();
@@ -891,7 +833,6 @@ function readSettingsForm() {
     mapsUseLocation: elements.settingsMapsUseLocation.checked,
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
-    avatarMode: elements.settingsTrueManMode.checked ? "true-man" : "vrm",
     showCaption: elements.settingsShowCaption.checked,
     proactiveVideo: elements.settingsProactiveVideo.checked,
     textOnly: elements.settingsTextOnly.checked,
@@ -1547,7 +1488,6 @@ function renderMode() {
 
 function renderAll() {
   renderMode();
-  renderAvatarSurface();
   renderSource();
   renderControls();
   renderTranscript();
@@ -1555,17 +1495,6 @@ function renderAll() {
   renderSurface();
   renderConfirmations();
   renderStatus();
-}
-
-function renderAvatarSurface() {
-  const mode = avatarControllerMode || state.settings.avatarMode;
-  const trueMan = mode === "true-man";
-  elements.voiceStage.dataset.avatarMode = mode;
-  elements.avatarCanvas.classList.toggle("is-hidden", trueMan);
-  elements.trueManAvatarCanvas.classList.toggle("is-hidden", !trueMan);
-  elements.avatarCanvas.setAttribute("aria-hidden", String(trueMan));
-  elements.trueManAvatarCanvas.setAttribute("aria-hidden", String(!trueMan));
-  elements.settingsTrueManMode.disabled = state.started || state.ending || state.memoryProcessing || avatarSwitching;
 }
 
 function renderSurface() {
@@ -1628,7 +1557,6 @@ function renderControls() {
   renderSourceMenu();
   elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
   elements.settingsTextOnly.disabled = controlsLocked;
-  elements.settingsTrueManMode.disabled = controlsLocked || avatarSwitching;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
   elements.muteButton.classList.toggle("is-hidden", textOnly);
   elements.callActions.classList.toggle("is-text-only", textOnly);

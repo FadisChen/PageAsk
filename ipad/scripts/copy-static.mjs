@@ -7,7 +7,7 @@ const repoRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const dist = resolve(repoRoot, "ipad/dist");
 const IMAGE_FILE = /\.(webp|png|jpe?g|gif|svg)$/i;
 
-// Luna sprites only (never avatars/sha.vrm), skipping non-image files such as SOURCE.md.
+// Luna sprites only, skipping non-image files such as SOURCE.md.
 const lunaSource = resolve(repoRoot, "avatars/luna");
 await mkdir(resolve(dist, "avatars/luna"), { recursive: true });
 await cp(lunaSource, resolve(dist, "avatars/luna"), {

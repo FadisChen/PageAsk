@@ -101,7 +101,6 @@ backend 介面：
 
 沿用 `cleanSettings`，iPad 版在載入後強制套用：
 
-- `avatarMode = "true-man"`；設定頁不顯示「真人模式」切換。
 - 不顯示、不提供瀏覽器工具相關設定與按鈕。
 
 保留的設定：Gemini API key（測試並儲存）、Tavily key、Google Maps key、使用目前位置、顯示逐字稿、看畫面時主動回應、聲線、輔助模型、對談模式、陪伴人格、長期記憶開關與預算。
@@ -116,7 +115,7 @@ backend 介面：
 
 ### 移除
 
-- `VrmAvatarController` 及所有 VRM 相關分支、`sha.vrm`、真人模式切換。
+- 擴充版已不含 VRM；只保留 Luna。
 - 所有 `chrome.*` 呼叫：`runtime.onMessage`、`runtime.sendMessage`、`permissions.*`、`tabs.*`、`storage.onChanged`。
 - 瀏覽器工具：`js/browser-tools.js` 的宣告、確認卡片、啟用按鈕。
 - 「整頁內容」、「選取網頁區塊」按鈕和右鍵選單相關流程。
@@ -290,7 +289,6 @@ LiveSession 已經支援 `additionalToolDeclarations` 和 `toolHandlers`，iPad 
 
 - 複製 `avatars/luna/`（不含 `SOURCE.md` 以外的非圖片檔可以略過），以及 `vendor/pdf.min.js`、`vendor/pdf.worker.min.js` 到 `ipad/dist/`。
 - 產生 `ipad/dist/sw.js`。
-- **不得**複製 `avatars/sha.vrm`。
 
 ## 12. 版面：`ipad/styles.ipad.css`
 

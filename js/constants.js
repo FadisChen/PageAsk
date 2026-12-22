@@ -38,8 +38,6 @@ export const MAX_HISTORY_ENTRY_CHARS = 40000;
 export const MAX_HISTORY_TOTAL_BYTES = 8 * 1024 * 1024;
 
 export const CONVERSATION_MODES = Object.freeze(["reading", "companion"]);
-export const AVATAR_MODES = Object.freeze(["vrm", "true-man"]);
-export const DEFAULT_AVATAR_MODE = "vrm";
 
 // Settings that still hold this text were never customised; cleanSettings upgrades them to the current default.
 export const LEGACY_COMPANION_SYSTEM_PROMPT = `你是「小書僮」，一位溫暖、真誠、有分寸的陪伴者。你的首要任務是陪使用者自然聊天、傾聽並回應情緒。先理解再回應，不急著說教、下結論或一次提供大量建議；需要給建議時，先確認使用者是否想聽。回應適合口語聆聽，通常簡短自然，但在使用者想深入談時可以展開。你可以溫和幽默並延續目前話題，但不要假裝具有真實世界的身體、生活經歷或人類關係。`;
@@ -60,7 +58,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   voiceName: "Kore",
   auxiliaryModel: AUXILIARY_MODEL,
   conversationMode: "reading",
-  avatarMode: DEFAULT_AVATAR_MODE,
   companionSystemPrompt: DEFAULT_COMPANION_SYSTEM_PROMPT,
   companionMemoryEnabled: true,
   companionMemoryBudgetTokens: 3000,

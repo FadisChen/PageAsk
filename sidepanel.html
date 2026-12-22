@@ -66,8 +66,7 @@
       </div>
 
       <div class="voice-stage" id="voiceStage">
-        <canvas class="avatar-canvas" id="avatarCanvas" aria-label="小書僮 VRM Avatar，可用拖曳旋轉與滾輪縮放"></canvas>
-        <canvas class="avatar-canvas is-hidden" id="trueManAvatarCanvas" aria-label="小書僮真人模式 Avatar" aria-hidden="true"></canvas>
+        <canvas class="avatar-canvas" id="trueManAvatarCanvas" aria-label="小書僮 Luna Avatar"></canvas>
         <video class="camera-preview is-hidden" id="cameraPreview" muted playsinline aria-label="鏡頭預覽"></video>
         <div class="avatar-fallback" id="avatarFallback" aria-hidden="true">
           <span class="avatar-fallback-mark">PA</span>
@@ -201,11 +200,6 @@
           <p>用於 YouTube 影片分析與會後記憶整理；留空使用預設值。按「測試並儲存」會確認此模型可用。</p>
           <input id="settingsAuxiliaryModel" type="text" autocomplete="off" spellcheck="false" placeholder="gemini-3.5-flash-lite">
         </div>
-
-        <label class="switch-row" for="settingsTrueManMode">
-          <span><strong>真人模式</strong></span>
-          <input id="settingsTrueManMode" type="checkbox">
-        </label>
 
         <label class="switch-row" for="settingsTextOnly">
           <span><strong>只使用文字</strong><small>不開麥克風，只用打字提問，仍播放語音回覆；對談中無法切換</small></span>

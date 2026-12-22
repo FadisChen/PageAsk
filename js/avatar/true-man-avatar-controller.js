@@ -125,7 +125,7 @@ export class TrueManAvatarController {
     this.emotion = emotion;
   }
 
-  // The lips follow loudness only; the viseme classes are for the VRM model.
+  // The lips follow loudness only; viseme classes are ignored.
   setViseme(_viseme, _weight = 0, rms = 0) { this.rms = Math.max(0, Number(rms) || 0); }
 
   setSearching(searching) { this.searching = Boolean(searching); }

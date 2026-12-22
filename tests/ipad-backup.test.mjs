@@ -36,7 +36,6 @@ test("parse round-trips and cleans content", () => {
   const parsed = parseBackup(text);
   assert.equal(parsed.settings.apiKey, "AIzaREAL");
   assert.equal(parsed.settings.ipad.keepAwake, false);
-  assert.equal(parsed.settings.avatarMode, "true-man");
   assert.equal(parsed.memories[0].content, "喜歡貓");
   assert.equal(parsed.history.length, 1);
   assert.equal(parsed.history[0].id, "h1");

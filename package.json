@@ -9,10 +9,6 @@
     "build:ipad": "vite build --config ipad/vite.config.js && node ipad/scripts/copy-static.mjs",
     "check:ipad": "vite build --config ipad/vite.config.js"
   },
-  "dependencies": {
-    "@pixiv/three-vrm": "^3.4.0",
-    "three": "^0.178.0"
-  },
   "devDependencies": {
     "vite": "^7.1.5"
   }

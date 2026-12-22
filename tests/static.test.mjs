@@ -164,12 +164,11 @@ test("grounding feed is collapsed by default and remains user-expandable", async
 test("Avatar stays in the side panel with subtitles over the canvas", async () => {
   const html = await readFile(path.join(root, "sidepanel.html"), "utf8");
   const panel = await readFile(path.join(root, "sidepanel.js"), "utf8");
-  assert.match(html, /id="avatarCanvas"/);
   assert.match(html, /id="trueManAvatarCanvas"/);
-  assert.match(html, /id="settingsTrueManMode"/);
+  assert.doesNotMatch(html, /id="avatarCanvas"|id="settingsTrueManMode"/);
   assert.match(html, /id="captionText"/);
   assert.match(panel, /TrueManAvatarController/);
-  assert.match(panel, /saveSettingsWithAvatar/);
+  assert.doesNotMatch(panel, /VrmAvatarController|saveSettingsWithAvatar|settingsTrueManMode/);
   assert.doesNotMatch(html, /showOverlayButton|closeOverlaysButton|voiceStatus|voiceHint/);
   assert.doesNotMatch(panel, /syncOverlay|claimSidePanelSession/);
 });

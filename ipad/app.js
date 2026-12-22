@@ -1035,7 +1035,6 @@ function readSettingsForm() {
     mapsUseLocation: elements.settingsMapsUseLocation.checked,
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
-    avatarMode: "true-man",
     ipad: cleanIpadSettings({ keepAwake: elements.settingsKeepAwake.checked }),
     showCaption: elements.settingsShowCaption.checked,
     proactiveVideo: elements.settingsProactiveVideo.checked,

@@ -2,7 +2,7 @@
 
 PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live 擴充功能。它可以把目前網頁、使用者選取的內容或本機檔案轉成參考來源，進行可插話的即時語音／文字對談；也可以在陪伴模式中使用本機長期記憶。
 
-本專案已在 PageAsk 內整合 VRM Avatar 與可選的 Luna 真人 2D Avatar，不需要另外安裝或發布 PageAskVRM。Side panel 是完整工作區，字幕直接疊在 Avatar 下緣，不會壓縮模型顯示區。
+本專案已在 PageAsk 內整合 Luna 真人 2D Avatar。Side panel 是完整工作區，字幕直接疊在 Avatar 下緣，不會壓縮顯示區。
 
 ## 主要功能
 
@@ -10,7 +10,7 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 - 本機來源支援 PDF、TXT、Markdown、CSV 與 JSON；檔案先在瀏覽器內抽取文字（TXT/CSV 自動辨識 UTF-8 或 Big5；沒有文字層的掃描 PDF 會提示不支援）
 - 陪伴模式：不需要來源即可開始對談
 - Gemini 4 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
-- Side panel 內可切換 VRM 或 Luna 真人 2D Avatar；兩者都支援表情、待機動作與 lip-sync，VRM 另支援骨骼手勢
+- Side panel 內顯示 Luna 真人 2D Avatar，支援表情、待機動作與 lip-sync
 - Tavily 網路搜尋、Google 地圖查詢（皆選填 BYOK）與非同步 YouTube 影片分析
 - 陪伴人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
 - 對談歷史紀錄：搜尋、展開逐字稿、釘選、刪除與匯出 Markdown
@@ -25,7 +25,6 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 
 Side panel 統一管理語音、字幕、Avatar、來源、設定、歷史紀錄與工具確認。
 
-- Avatar 預設使用 VRM；可在「設定 → 真人模式」切換至 Luna 真人模式。沒有進行中的對談時，儲存設定後會立即切換。
 - 「設定 → 顯示逐字稿」預設開啟；關閉後不在 Avatar 上顯示字幕，仍可由「逐字稿 ↗」查看完整內容。
 
 - 語音模式使用麥克風與 VAD；啟用「純文字模式」時不會建立麥克風擷取，只使用 Live 文字輸入與字幕。
@@ -40,7 +39,7 @@ Side panel 統一管理語音、字幕、Avatar、來源、設定、歷史紀錄
 flowchart LR
   User["使用者"] --> Side["Side panel - Workspace Mode"]
   Side --> Live["Gemini Live API"]
-  Live --> Avatar["VRM / 真人 Avatar state and audio"]
+  Live --> Avatar["Luna Avatar state and audio"]
   Side --> Worker["Service worker"]
   Worker --> Chrome["Chrome browser APIs"]
 ```
@@ -55,7 +54,7 @@ flowchart LR
 - `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
 - `js/file-parser.js`：PDF.js 與文字檔解析
 - `js/history.js` / `js/memory.js`：歷史紀錄與陪伴記憶的清理、上限、匯出與整理
-- `js/avatar/`：Three.js／VRM、Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
+- `js/avatar/`：Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
 - `js/browser-tools.js`：瀏覽器工具宣告、權限清單、安全 URL 驗證與 mutation 分類
 
 Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker，網頁區塊選取由 content picker 處理，side panel 負責顯示結果與要求確認。
@@ -90,8 +89,6 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | Search API | Tavily Search | 使用者自備 API key（選填） | 網路搜尋（`search_depth: basic`，每次 1 credit） |
 | Maps API | Google Places API (New) Text Search | 使用者自備 API key（選填，需在 Google Cloud 啟用 Places API (New)） | 地圖查詢（`find_place`） |
 | Auxiliary model | `gemini-3.5-flash-lite` | 預設值，可在設定表單修改 | YouTube 分析與記憶整理 |
-| 3D | Three.js | `^0.178.0` | WebGL 場景、動畫與音訊視覺化 |
-| VRM | `@pixiv/three-vrm` | `^3.4.0` | 載入與更新 VRM Avatar |
 | 真人 Avatar | WebGL 網格變形 + 本機 WebP 表情圖 | Deskmate 的 Luna | 12 種表情、嘴型、眨眼、眼神、呼吸與微晃、跟著指標轉頭、點擊反應 |
 | File parsing | PDF.js、OpenCC | vendor 目錄內嵌 | PDF 文字抽取與簡體轉臺灣繁體中文 |
 | Build | Vite | `^7.1.5` | 打包 side panel 與 service worker |
@@ -99,7 +96,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 
 ## 安裝與建置
 
-Vite 會解析 Three.js 與 VRM 的 bare module imports，因此 Chrome extension 必須載入建置後的 `dist`，不要直接載入專案根目錄。
+Vite 會打包 ES module imports，因此 Chrome extension 必須載入建置後的 `dist`，不要直接載入專案根目錄。
 
 ### 1. 安裝依賴並驗證
 
@@ -116,7 +113,7 @@ npm run check
 npm run build
 ```
 
-`npm run check` 只驗證 Vite build；`npm run build` 會再執行 `scripts/copy-static.mjs`，把 manifest、content picker、vendor、圖示與 VRM 資產複製到建置結果。建置結果位於：
+`npm run check` 只驗證 Vite build；`npm run build` 會再執行 `scripts/copy-static.mjs`，把 manifest、content picker、vendor、圖示與 Avatar 資產複製到建置結果。建置結果位於：
 
 ```text
 dist/
@@ -191,9 +188,7 @@ PageAsk/
 │   │   ├── lip-sync.js            # 音訊輸出分析與 viseme
 │   │   ├── state-machine.js       # idle/listening/thinking/speaking 狀態
 │   │   ├── true-man-avatar-controller.js # Luna 真人模式 controller
-│   │   ├── luna-motion.js        # 彈簧、呼吸、網格變形與選圖規則（移植自 Deskmate）
-│   │   └── vrm-avatar-controller.js # Three.js / VRM controller
-├── avatars/sha.vrm               # 預設 Avatar 資產
+│   │   └── luna-motion.js        # 彈簧、呼吸、網格變形與選圖規則（移植自 Deskmate）
 ├── avatars/luna/                  # 真人模式的 Luna 表情 WebP（來源見 SOURCE.md）
 ├── tools/true-man-harness.html   # 真人 Avatar 本機驗證頁（以 http server 開啟 repo 根目錄）
 ├── tools/import-luna-deskmate.py # 將 Deskmate 的 Luna sprite 轉成 WebP 複製進來
@@ -209,7 +204,7 @@ PageAsk/
 - 需要 Chrome 120+；Reading List API 從 Chrome 120 開始支援。
 - 單一檔案上限 10 MiB；來源另有 60,000 Unicode 字元的絕對防護上限。
 - 來源會以 token 估算控管：約 16,000 tokens 起顯示長來源警告，最多保留約 20,000 tokens。
-- VRM 模式需要 WebGL；真人模式沒有 WebGL 時仍可顯示，但沒有呼吸與轉頭等變形動作。任一 Avatar 載入失敗時，Live 語音／文字功能仍可使用。
+- 真人模式沒有 WebGL 時仍可顯示，但沒有呼吸與轉頭等變形動作。任一 Avatar 載入失敗時，Live 語音／文字功能仍可使用。
 - 目前不支援 Office 檔案、OCR、圖片／影音檔案來源、多來源累加與雲端記憶同步。
 - 直接關閉 side panel 或瀏覽器不會保證建立歷史紀錄，也不會執行未完成的會後記憶整理。
 
@@ -239,7 +234,7 @@ npm run build
 
 ### 為什麼要載入 `dist`，不能直接載入 PageAsk 根目錄？
 
-原始碼使用 Vite 解析 Three.js 與 VRM module。`npm run build` 會將 module、HTML、service worker 與靜態資產整理成 Chrome 可直接載入的 `dist`。
+原始碼使用 Vite 打包 ES module。`npm run build` 會將 module、HTML、service worker 與靜態資產整理成 Chrome 可直接載入的 `dist`。
 
 ### 為什麼看不到歷史、書籤或下載工具？
 
@@ -251,7 +246,7 @@ npm run build
 
 ### Avatar 載入失敗時還能使用 PageAsk 嗎？
 
-可以。VRM controller 會將錯誤顯示在 Avatar stage，Live 的語音、文字、字幕與工具功能仍可使用。
+可以。Avatar controller 會將錯誤顯示在 Avatar stage，Live 的語音、文字、字幕與工具功能仍可使用。
 
 ### 哪些本機檔案可以加入閱讀來源？
 
@@ -264,5 +259,3 @@ npm run build
 - [Chrome Side Panel API](https://developer.chrome.com/docs/extensions/reference/api/sidePanel)
 - [Chrome Permissions API](https://developer.chrome.com/docs/extensions/reference/api/permissions)
 - [Chrome Reading List API](https://developer.chrome.com/docs/extensions/reference/api/readingList)
-- [Three.js](https://threejs.org/docs/)
-- [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)

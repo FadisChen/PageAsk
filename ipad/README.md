@@ -21,7 +21,7 @@
 ```bash
 npm ci
 npm test                 # 含 tests/ipad-*.test.mjs
-npm run build:ipad       # 輸出到 ipad/dist（含 sw.js、Luna 與 pdf.js，不含 sha.vrm）
+npm run build:ipad       # 輸出到 ipad/dist（含 sw.js、Luna 與 pdf.js）
 npx vite preview --config ipad/vite.config.js   # 或：python3 -m http.server -d ipad/dist 4173
 ```
 
@@ -112,7 +112,6 @@ Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `n
 
 | 功能 | 原因 |
 | --- | --- |
-| **VRM 3D Avatar** | 只需要 Luna。iPad 版的 bundle 不包含 three.js、`@pixiv/three-vrm` 和 `sha.vrm`（約 3.2 MB），設定頁也拿掉「真人模式」切換 |
 | 瀏覽器工具：分頁、歷史紀錄、書籤、Reading List、下載 | PWA 無法存取 Safari 的資料 |
 | Chrome side panel、右鍵選單、`chrome.permissions` 流程 | Chrome 專屬功能 |
 

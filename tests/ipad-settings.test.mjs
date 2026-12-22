@@ -14,12 +14,10 @@ test("app settings force Luna and persist the ipad field next to the shared sett
   const backend = createMemoryBackend();
   setStorageBackend(backend);
   let settings = await loadAppSettings(backend);
-  assert.equal(settings.avatarMode, "true-man");
   assert.deepEqual(settings.ipad, { keepAwake: true });
 
-  settings = await saveAppSettings({ ...settings, apiKey: " key ", avatarMode: "vrm", ipad: { keepAwake: false } }, backend);
+  settings = await saveAppSettings({ ...settings, apiKey: " key ", ipad: { keepAwake: false } }, backend);
   assert.equal(settings.apiKey, "key");
-  assert.equal(settings.avatarMode, "true-man");
 
   const reloaded = await loadAppSettings(backend);
   assert.equal(reloaded.apiKey, "key");
