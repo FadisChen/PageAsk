@@ -1,11 +1,12 @@
 import { LiveSession } from "./gemini.js";
 import { toTraditionalChinese } from "./traditional-chinese.js";
 
-// Gemini Live 偶爾會把同一段回覆講兩次。這裡只比對逐字稿的字面，換句話說的重複不處理。
-const MIN_CHARS = 12; // 去掉標點後，短於此長度的回覆不判定為重複
+// Gemini Live 偶爾會把同一段回覆講兩次，第二次的內容與第一次相同。
+// 這裡要求逐字稿去掉標點後一字不差，才算重複。
+const MIN_TURN_CHARS = 4; // 多講一個回合：去掉標點後，短於此長度的不判定為重複
+const MIN_WITHIN_CHARS = 12; // 同一回合內：短句常會自然重複，門檻較高
 const HEAD_CHARS = 3; // 同一回合內，開頭幾個字再次出現時開始懷疑
 const MIN_COVERAGE = 0.8; // 第二段至少要講到第一段的八成，避免誤刪結尾重提開頭的內容
-const CHARS_PER_ERROR = 12; // 多講一個回合時，每 12 個字容許逐字稿差一個字
 const REPEAT_WINDOW_MS = 1500; // 上一段播完超過這個時間才開口的，可能是使用者要求再說一次，不處理
 const PCM_BYTES_PER_MS = 48; // 24 kHz、16-bit、單聲道
 const MAX_WAIT_FOR_TEXT_MS = 1500; // 有語音但一直沒有逐字稿時，不再暫扣
@@ -35,29 +36,10 @@ function normalize(raw) {
 }
 
 // candidate 是否從 reference 的開頭逐字重複；reference 視為可循環，才能處理講了三次的情況。
-export function repeatsFromStart(candidate, reference, allowed = Math.floor(candidate.length / CHARS_PER_ERROR)) {
+export function repeatsFromStart(candidate, reference) {
   if (!candidate) return true;
   if (!reference) return false;
-  const target = reference.repeat(Math.ceil(candidate.length / reference.length) + 1);
-  if (target.startsWith(candidate)) return true;
-  if (!allowed) return false;
-  // 只算對角線附近的編輯距離。
-  const width = allowed * 2 + 1;
-  let previous = Array.from({ length: width }, (_, index) => (index < allowed ? Infinity : index - allowed));
-  for (let row = 1; row <= candidate.length; row += 1) {
-    const current = new Array(width).fill(Infinity);
-    for (let index = 0; index < width; index += 1) {
-      const column = row + index - allowed;
-      if (column < 0) continue;
-      let best = column === 0 ? row : previous[index] + (candidate[row - 1] === target[column - 1] ? 0 : 1);
-      if (index + 1 < width) best = Math.min(best, previous[index + 1] + 1);
-      if (index > 0) best = Math.min(best, current[index - 1] + 1);
-      current[index] = best;
-    }
-    if (Math.min(...current) > allowed) return false;
-    previous = current;
-  }
-  return true;
+  return reference.repeat(Math.ceil(candidate.length / reference.length) + 1).startsWith(candidate);
 }
 
 // 0–1：兩段文字共用的相鄰字組比例，只供紀錄判讀，不用來決定是否移除。
@@ -78,6 +60,14 @@ export function textSimilarity(left, right) {
   return (2 * shared) / total;
 }
 
+// 累計一回合收到的語音內容（FNV-1a），只供紀錄判讀第二次的語音資料是否也完全相同。
+function digestAudio(digest, base64) {
+  const binary = atob(base64);
+  let { hash } = digest;
+  for (let index = 0; index < binary.length; index += 1) hash = Math.imul(hash ^ binary.charCodeAt(index), 16777619);
+  return { hash, bytes: digest.bytes + binary.length };
+}
+
 export class DuplicateReplyGuard {
   constructor({ onReport, now = Date.now } = {}) {
     this.onReport = onReport;
@@ -87,6 +77,7 @@ export class DuplicateReplyGuard {
 
   reset() {
     this.previous = "";
+    this.previousAudio = null;
     this.playbackEndsAt = 0; // 估計已放行的語音何時播完
     this.startTurn();
   }
@@ -94,6 +85,7 @@ export class DuplicateReplyGuard {
   startTurn() {
     this.text = "";
     this.raw = "";
+    this.audio = { hash: 2166136261, bytes: 0 };
     this.hasOutput = false;
     this.closeToPrevious = false; // 是否緊接著上一段開口
     this.userInput = false; // 上一段回覆結束後，使用者是否說過話或打過字
@@ -146,6 +138,10 @@ export class DuplicateReplyGuard {
       this.closeToPrevious = this.now() <= this.playbackEndsAt + REPEAT_WINDOW_MS;
     }
 
+    for (const part of content.modelTurn?.parts || []) {
+      if (part.inlineData?.data) this.audio = digestAudio(this.audio, part.inlineData.data);
+    }
+
     const match = this.findRepeat();
     if (!this.text && this.held.length && this.now() - this.heldSince > MAX_WAIT_FOR_TEXT_MS) this.gaveUp = true;
 
@@ -192,16 +188,15 @@ export class DuplicateReplyGuard {
 
   // 目前講到的內容是否正在重複：先比對上一回合，再比對這一回合自己的開頭。
   findRepeat() {
-    if (!this.userInput && this.closeToPrevious && this.previous.length >= MIN_CHARS && repeatsFromStart(this.text, this.previous)) {
+    if (!this.userInput && this.closeToPrevious && this.previous.length >= MIN_TURN_CHARS && repeatsFromStart(this.text, this.previous)) {
       return { kind: "turn", start: 0, repeated: this.text, reference: this.previous };
     }
     const head = this.text.slice(0, HEAD_CHARS);
     if (head.length < HEAD_CHARS) return null;
-    // 同一回合內必須一字不差：句型相同的兩句話常只差一兩個字。
-    for (let start = this.text.indexOf(head, MIN_CHARS); start !== -1; start = this.text.indexOf(head, start + 1)) {
+    for (let start = this.text.indexOf(head, MIN_WITHIN_CHARS); start !== -1; start = this.text.indexOf(head, start + 1)) {
       const reference = this.text.slice(0, start);
       const repeated = this.text.slice(start);
-      if (!repeatsFromStart(repeated, reference, 0)) continue;
+      if (!repeatsFromStart(repeated, reference)) continue;
       // 講到第三遍多半是刻意的（例如帶大家喊口號），整段保留。
       return repeated.length > reference.length ? null : { kind: "within-turn", start, repeated, reference };
     }
@@ -214,7 +209,7 @@ export class DuplicateReplyGuard {
     if (duplicate) {
       this.report(match.kind, match.reference, match.repeated, removed);
     } else if (this.previous && this.text) {
-      const kept = this.text.length >= MIN_CHARS
+      const kept = this.text.length >= MIN_TURN_CHARS
         && isDuplicate({ repeated: this.text, reference: this.previous })
         && repeatsFromStart(this.text, this.previous);
       // 使用者沒說話而模型又開口，或保留下來的相同回覆，都留下紀錄供判讀。
@@ -223,6 +218,8 @@ export class DuplicateReplyGuard {
       }
     }
     this.previous = duplicate ? match.reference : this.text;
+    if (!duplicate) this.previousAudio = this.audio;
+    else if (match.kind === "within-turn") this.previousAudio = null; // 分不出第一段的語音到哪裡
     this.startTurn();
   }
 
@@ -232,6 +229,8 @@ export class DuplicateReplyGuard {
       kind,
       removed,
       similarity: textSimilarity(reference, repeated),
+      sameAudio: kind === "within-turn" || !this.previousAudio?.bytes ? null
+        : this.previousAudio.bytes === this.audio.bytes && this.previousAudio.hash === this.audio.hash,
       userInput: this.userInput,
       tools: [...this.tools],
       preview: this.raw.trim().slice(0, 60),
@@ -241,7 +240,7 @@ export class DuplicateReplyGuard {
 
 function isDuplicate(match) {
   return Boolean(match)
-    && match.repeated.length >= MIN_CHARS
+    && match.repeated.length >= (match.kind === "within-turn" ? MIN_WITHIN_CHARS : MIN_TURN_CHARS)
     && match.repeated.length >= match.reference.length * MIN_COVERAGE;
 }
 
@@ -283,7 +282,7 @@ export function describeRepeatedReply(report) {
   const duplicate = report.kind === "turn" || report.kind === "within-turn";
   return {
     title: KIND_LABELS[report.kind],
-    detail: [percent, `期間：${between}`, ...(duplicate ? [report.removed ? "已移除" : "未移除"] : [])].join(" · "),
+    detail: [percent, ...(report.sameAudio === null ? [] : [`語音資料${report.sameAudio ? "完全相同" : "不同"}`]), `期間：${between}`, ...(duplicate ? [report.removed ? "已移除" : "未移除"] : [])].join(" · "),
     duplicate,
   };
 }

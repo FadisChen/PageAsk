@@ -65,11 +65,14 @@ test("a third copy is removed as well", () => {
   assert.equal(result.reports.length, 2);
 });
 
-test("small transcription, punctuation and script differences still count as duplicates", () => {
-  const varied = "今天台北天气晴朗 最高溫大約二十八度，出門記的多喝水！";
-  const result = run([...say(REPLY), done, ...say(varied), done]);
-  assert.equal(result.reports[0].kind, "turn");
-  assert.ok(result.text.length < REPLY.length + 6);
+test("punctuation differences between turns still count as duplicates", () => {
+  assert.equal(run([...say(REPLY), done, ...say("今天台北天气晴朗 最高溫大約二十八度，出門記得多喝水！"), done]).text, REPLY);
+});
+
+test("a single different character keeps the reply", () => {
+  const changed = REPLY.replace("最高溫大約二十八度", "最高溫大約二十九度");
+  assert.notEqual(changed, REPLY);
+  assert.equal(run([...say(REPLY), done, ...say(changed), done]).text, REPLY + changed);
 });
 
 test("asking to hear it again keeps the repeated reply and only logs it", () => {
@@ -125,10 +128,13 @@ test("a refrain that returns to its opening line is not removed", () => {
   assert.deepEqual(result.reports, []);
 });
 
-test("short acknowledgements are never treated as duplicates", () => {
-  const result = run([...say("好的，沒問題。"), done, ...say("好的，沒問題。"), done]);
-  assert.equal(result.text, "好的，沒問題。好的，沒問題。");
-  assert.ok(result.reports.every((report) => report.kind === "consecutive"));
+test("a short reply repeated as a turn of its own is removed", () => {
+  assert.equal(run([...say("好的，沒問題。"), done, ...say("好的，沒問題。"), done]).text, "好的，沒問題。");
+});
+
+test("very short replies and short phrases repeated within a turn are kept", () => {
+  assert.equal(run([...say("好的。"), done, ...say("好的。"), done]).text, "好的。好的。");
+  assert.equal(run([...say("好的，沒問題。好的，沒問題。"), done]).text, "好的，沒問題。好的，沒問題。");
 });
 
 test("a tool-only turn in between is recorded and does not hide the duplicate", () => {
@@ -155,6 +161,14 @@ test("interruption and reconnection clear the comparison state", () => {
 test("tool calls pass through while a reply is held", () => {
   const call = { toolCall: { functionCalls: [{ id: "1", name: "find_place" }] } };
   assert.ok(run([...say(REPLY), done, ...say(REPLY).slice(0, 4), call]).output.includes(call));
+});
+
+test("the report says whether the audio data was identical too", () => {
+  const same = run([...say(REPLY, 4), done, ...say(REPLY, 4), done]).reports[0];
+  assert.equal(same.sameAudio, true);
+  assert.match(describeRepeatedReply(same).detail, /語音資料完全相同/);
+  assert.equal(run([...say(REPLY, 4), done, ...say(REPLY, 4, "BBBB"), done]).reports[0].sameAudio, false);
+  assert.equal(run([...say(REPLY + REPLY), done]).reports[0].sameAudio, null);
 });
 
 test("repeatsFromStart rejects unrelated text", () => {
