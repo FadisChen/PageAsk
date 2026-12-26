@@ -156,7 +156,7 @@ const elements = Object.fromEntries([
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsApiKeyHint", "settingsVoiceName", "settingsAuxiliaryModel", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsKeepAwake", "settingsKeepAwakeHint", "settingsRemoveDuplicates",
+  "settingsApiKeyHint", "settingsVoiceName", "settingsAuxiliaryModel", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsKeepAwake", "settingsKeepAwakeHint",
   "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
@@ -756,7 +756,6 @@ async function startSession() {
       toolHandlers,
       autoContinueIncompleteText: !useMicrophone,
       proactiveVideo: state.activeProactiveVideo,
-      removeDuplicateReplies: state.settings.ipad.removeDuplicateReplies,
     }, {
       onStatus: setStatus,
       onAudio: (bytes) => state.audio?.playPcm24k(bytes),
@@ -814,7 +813,6 @@ async function openSettings() {
   elements.settingsVoiceName.value = state.settings.voiceName;
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
   elements.settingsKeepAwake.checked = state.settings.ipad.keepAwake;
-  elements.settingsRemoveDuplicates.checked = state.settings.ipad.removeDuplicateReplies;
   elements.settingsApiKeyHint.classList.toggle("is-hidden", Boolean(state.settings.apiKey));
   elements.settingsShowCaption.checked = state.settings.showCaption;
   elements.settingsProactiveVideo.checked = state.settings.proactiveVideo;
@@ -1041,10 +1039,7 @@ function readSettingsForm() {
     mapsUseLocation: elements.settingsMapsUseLocation.checked,
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
-    ipad: cleanIpadSettings({
-      keepAwake: elements.settingsKeepAwake.checked,
-      removeDuplicateReplies: elements.settingsRemoveDuplicates.checked,
-    }),
+    ipad: cleanIpadSettings({ keepAwake: elements.settingsKeepAwake.checked }),
     showCaption: elements.settingsShowCaption.checked,
     proactiveVideo: elements.settingsProactiveVideo.checked,
     textOnly: elements.settingsTextOnly.checked,
@@ -1346,7 +1341,7 @@ function handleRepeatedReply(report) {
   state.repeatedReplies.push(report);
   if (state.repeatedReplies.length > 30) state.repeatedReplies.shift();
   renderRepeatedReplies();
-  if (describeRepeatedReply(report).duplicate) toast(report.removed ? "已移除一段重複回覆。" : "偵測到重複回覆，已記錄。");
+  if (describeRepeatedReply(report).duplicate) toast(report.removed ? "已移除一段重複回覆。" : "偵測到重複回覆，未能移除。");
 }
 
 function renderRepeatedReplies() {

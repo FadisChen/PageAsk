@@ -6,6 +6,8 @@ const MIN_CHARS = 12; // 去掉標點後，短於此長度的回覆不判定為�
 const HEAD_CHARS = 3; // 同一回合內，開頭幾個字再次出現時開始懷疑
 const MIN_COVERAGE = 0.8; // 第二段至少要講到第一段的八成，避免誤刪結尾重提開頭的內容
 const CHARS_PER_ERROR = 12; // 每 12 個字容許逐字稿差一個字
+const REPEAT_WINDOW_MS = 1500; // 上一段播完超過這個時間才開口的，可能是使用者要求再說一次，不處理
+const PCM_BYTES_PER_MS = 48; // 24 kHz、16-bit、單聲道
 const MAX_WAIT_FOR_TEXT_MS = 1500; // 有語音但一直沒有逐字稿時，不再暫扣
 
 const characterCache = new Map();
@@ -78,8 +80,7 @@ export function textSimilarity(left, right) {
 }
 
 export class DuplicateReplyGuard {
-  constructor({ remove = false, onReport, now = Date.now } = {}) {
-    this.remove = remove;
+  constructor({ onReport, now = Date.now } = {}) {
     this.onReport = onReport;
     this.now = now;
     this.reset();
@@ -87,6 +88,7 @@ export class DuplicateReplyGuard {
 
   reset() {
     this.previous = "";
+    this.playbackEndsAt = 0; // 估計已放行的語音何時播完
     this.startTurn();
   }
 
@@ -94,6 +96,7 @@ export class DuplicateReplyGuard {
     this.text = "";
     this.raw = "";
     this.hasOutput = false;
+    this.closeToPrevious = false; // 是否緊接著上一段開口
     this.userInput = false; // 上一段回覆結束後，使用者是否說過話或打過字
     this.tools = []; // 上一段回覆結束後，回覆過哪些工具
     this.held = [];
@@ -108,6 +111,17 @@ export class DuplicateReplyGuard {
 
   // 傳入一則伺服器訊息，回傳現在應該處理的訊息；疑似重複的語音與字幕會先留著。
   process(message) {
+    const output = this.filter(message);
+    for (const item of output) {
+      for (const part of item.serverContent?.modelTurn?.parts || []) {
+        const duration = ((part.inlineData?.data?.length || 0) * 0.75) / PCM_BYTES_PER_MS;
+        if (duration) this.playbackEndsAt = Math.max(this.now(), this.playbackEndsAt) + duration;
+      }
+    }
+    return output;
+  }
+
+  filter(message) {
     if (message.setupComplete) {
       const output = [...this.release(), message];
       this.reset();
@@ -127,13 +141,16 @@ export class DuplicateReplyGuard {
     this.text += normalized.text;
     this.raw += chunk;
     const hasOutput = Boolean(chunk || content.modelTurn?.parts?.length);
-    this.hasOutput ||= hasOutput;
+    if (hasOutput && !this.hasOutput) {
+      this.hasOutput = true;
+      this.closeToPrevious = this.now() <= this.playbackEndsAt + REPEAT_WINDOW_MS;
+    }
 
     const match = this.findRepeat();
     if (!this.text && this.held.length && this.now() - this.heldSince > MAX_WAIT_FOR_TEXT_MS) this.gaveUp = true;
 
     let output;
-    if (!this.remove || !match || this.gaveUp || (!hasOutput && !this.held.length)) {
+    if (!match || this.gaveUp || (!hasOutput && !this.held.length)) {
       output = [...this.release(), message];
       if (content.turnComplete) this.finishTurn(match, false);
       return output;
@@ -172,7 +189,7 @@ export class DuplicateReplyGuard {
 
   // 目前講到的內容是否正在重複：先比對上一回合，再比對這一回合自己的開頭。
   findRepeat() {
-    if (!this.userInput && this.previous.length >= MIN_CHARS && repeatsFromStart(this.text, this.previous)) {
+    if (!this.userInput && this.closeToPrevious && this.previous.length >= MIN_CHARS && repeatsFromStart(this.text, this.previous)) {
       return { kind: "turn", start: 0, repeated: this.text, reference: this.previous };
     }
     const head = this.text.slice(0, HEAD_CHARS);
@@ -191,12 +208,12 @@ export class DuplicateReplyGuard {
     if (duplicate) {
       this.report(match.kind, match.reference, match.repeated, removed);
     } else if (this.previous && this.text) {
-      const repeatedAfterUser = this.userInput && this.text.length >= MIN_CHARS
+      const kept = this.text.length >= MIN_CHARS
         && isDuplicate({ repeated: this.text, reference: this.previous })
         && repeatsFromStart(this.text, this.previous);
-      // 使用者沒說話而模型又開口，或使用者說話後得到一樣的回覆，都留下紀錄供判讀。
-      if (!this.userInput || repeatedAfterUser) {
-        this.report(repeatedAfterUser ? "after-user" : "consecutive", this.previous, this.text, false);
+      // 使用者沒說話而模型又開口，或保留下來的相同回覆，都留下紀錄供判讀。
+      if (!this.userInput || kept) {
+        this.report(kept ? "kept" : "consecutive", this.previous, this.text, false);
       }
     }
     this.previous = duplicate ? match.reference : this.text;
@@ -226,7 +243,6 @@ export class GuardedLiveSession extends LiveSession {
   constructor(config, callbacks = {}) {
     super(config, callbacks);
     this.duplicateGuard = new DuplicateReplyGuard({
-      remove: config.removeDuplicateReplies === true,
       onReport: (report) => {
         const { preview, ...detail } = report; // log 不記對話內容
         this.log("repeatedReply", detail);
@@ -248,7 +264,7 @@ export class GuardedLiveSession extends LiveSession {
 const KIND_LABELS = {
   turn: "重複：多講了一個回合",
   "within-turn": "重複：同一回合內講了兩遍",
-  "after-user": "你說話後，得到相同的回覆",
+  kept: "相同的回覆，但可能是你要求的，已保留",
   consecutive: "沒有新輸入，模型又開口（內容不同）",
 };
 

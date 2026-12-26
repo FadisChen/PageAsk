@@ -1,14 +1,11 @@
 import { SETTINGS_KEY } from "../js/constants.js";
 import { cleanSettings, loadSettings, saveSettings } from "../js/storage.js";
 
-export const DEFAULT_IPAD_SETTINGS = Object.freeze({ keepAwake: true, removeDuplicateReplies: false });
+export const DEFAULT_IPAD_SETTINGS = Object.freeze({ keepAwake: true });
 
 export function cleanIpadSettings(value) {
   const source = value && typeof value === "object" ? value : {};
-  return {
-    keepAwake: source.keepAwake !== false,
-    removeDuplicateReplies: source.removeDuplicateReplies === true,
-  };
+  return { keepAwake: source.keepAwake !== false };
 }
 
 // 擴充版的 cleanSettings 會丟掉未知欄位，所以 ipad 欄位在這裡另外讀寫。

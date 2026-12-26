@@ -16,7 +16,7 @@ const say = (value, size = 4, id = "AAAA") => {
 
 function run(messages, options = {}) {
   const reports = [];
-  const guard = new DuplicateReplyGuard({ remove: true, onReport: (report) => reports.push(report), ...options });
+  const guard = new DuplicateReplyGuard({ onReport: (report) => reports.push(report), ...options });
   const steps = messages.map((message) => (typeof message === "function" ? (message(guard), []) : guard.process(message)));
   const output = steps.flat();
   return {
@@ -35,11 +35,28 @@ test("a second identical turn without user input is removed, audio included", ()
   assert.deepEqual(result.reports.map(({ kind, removed }) => ({ kind, removed })), [{ kind: "turn", removed: true }]);
 });
 
-test("log-only mode reports the duplicate but passes every message through unchanged", () => {
-  const messages = [...say(REPLY), done, ...say(REPLY), done];
-  const result = run(messages, { remove: false });
+test("a normal question and answer passes every message through unchanged and unheld", () => {
+  const messages = [user("天氣如何"), ...say(REPLY), done, user("推薦一本書"), ...say(OTHER), done];
+  const result = run(messages);
   assert.deepEqual(result.steps, messages.map((message) => [message]));
-  assert.equal(result.reports[0].removed, false);
+  assert.deepEqual(result.reports, []);
+});
+
+test("a reply that starts well after playback ended is never held, even if transcription is late", () => {
+  let time = 0;
+  const later = () => { time += 2000; };
+  const second = [...say(REPLY), user("再說一次"), done];
+  const result = run([...say(REPLY), done, later, ...second], { now: () => time });
+  assert.deepEqual(result.steps.slice(-second.length), second.map((message) => [message]));
+  assert.equal(result.reports[0].kind, "kept");
+});
+
+test("the window counts from the end of playback, not from when the audio arrived", () => {
+  let time = 0;
+  const later = () => { time += 4000; };
+  const threeSeconds = "A".repeat(192000);
+  const result = run([audio(threeSeconds), text(REPLY), done, later, ...say(REPLY), done], { now: () => time });
+  assert.equal(result.text, REPLY);
 });
 
 test("a third copy is removed as well", () => {
@@ -59,7 +76,7 @@ test("asking to hear it again keeps the repeated reply and only logs it", () => 
   for (const input of [user("再說一次"), (guard) => guard.noteSent({ clientContent: { turnComplete: true } })]) {
     const result = run([...say(REPLY), done, input, ...say(REPLY), done]);
     assert.equal(result.text, REPLY + REPLY);
-    assert.deepEqual(result.reports.map(({ kind, removed }) => ({ kind, removed })), [{ kind: "after-user", removed: false }]);
+    assert.deepEqual(result.reports.map(({ kind, removed }) => ({ kind, removed })), [{ kind: "kept", removed: false }]);
   }
 });
 
@@ -143,7 +160,7 @@ test("repeatsFromStart rejects unrelated text", () => {
 
 test("GuardedLiveSession removes the duplicate from audio, transcript and log content", async () => {
   const played = [], transcripts = [], logs = [], reports = [];
-  const session = new GuardedLiveSession({ apiKey: "test", systemInstruction: "測試", removeDuplicateReplies: true }, {
+  const session = new GuardedLiveSession({ apiKey: "test", systemInstruction: "測試" }, {
     onAudio: (bytes) => played.push(bytes),
     onModelTranscript: (value) => transcripts.push(value),
     onLog: (event, detail) => logs.push([event, detail]),
