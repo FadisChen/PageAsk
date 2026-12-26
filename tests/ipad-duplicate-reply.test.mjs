@@ -180,3 +180,22 @@ test("GuardedLiveSession removes the duplicate from audio, transcript and log co
   assert.match(describeRepeatedReply(reports[0]).detail, /相似度 100%.*沒有輸入或工具.*已移除/);
   assert.ok(!JSON.stringify(logs).includes("台北"));
 });
+
+test("a line said three times or more in one turn is kept whole", () => {
+  for (const times of [3, 4, 5]) {
+    const chant = "恭喜發財，萬事如意，身體健康！".repeat(times);
+    assert.equal(run([...say(chant), done]).text, chant);
+  }
+});
+
+test("parallel sentences that differ by one character are never removed", () => {
+  const lines = "恭喜工程部的王小明獲得現金紅包五千元！恭喜工程部的王小華獲得現金紅包五千元！";
+  for (const size of [2, 4, 9, 20, 40]) assert.equal(run([...say(lines, size), done]).text, lines);
+});
+
+test("an ending that resembles the opening is released at generationComplete", () => {
+  const generated = { serverContent: { generationComplete: true } };
+  const result = run([...say(`${REPLY}${OTHER}今天台北`), generated, done]);
+  assert.deepEqual(result.steps.at(-1), [done]);
+  assert.equal(result.text, `${REPLY}${OTHER}今天台北`);
+});

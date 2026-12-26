@@ -5,7 +5,7 @@ import { toTraditionalChinese } from "../js/traditional-chinese.js";
 const MIN_CHARS = 12; // 去掉標點後，短於此長度的回覆不判定為重複
 const HEAD_CHARS = 3; // 同一回合內，開頭幾個字再次出現時開始懷疑
 const MIN_COVERAGE = 0.8; // 第二段至少要講到第一段的八成，避免誤刪結尾重提開頭的內容
-const CHARS_PER_ERROR = 12; // 每 12 個字容許逐字稿差一個字
+const CHARS_PER_ERROR = 12; // 多講一個回合時，每 12 個字容許逐字稿差一個字
 const REPEAT_WINDOW_MS = 1500; // 上一段播完超過這個時間才開口的，可能是使用者要求再說一次，不處理
 const PCM_BYTES_PER_MS = 48; // 24 kHz、16-bit、單聲道
 const MAX_WAIT_FOR_TEXT_MS = 1500; // 有語音但一直沒有逐字稿時，不再暫扣
@@ -35,12 +35,11 @@ function normalize(raw) {
 }
 
 // candidate 是否從 reference 的開頭逐字重複；reference 視為可循環，才能處理講了三次的情況。
-export function repeatsFromStart(candidate, reference) {
+export function repeatsFromStart(candidate, reference, allowed = Math.floor(candidate.length / CHARS_PER_ERROR)) {
   if (!candidate) return true;
   if (!reference) return false;
   const target = reference.repeat(Math.ceil(candidate.length / reference.length) + 1);
   if (target.startsWith(candidate)) return true;
-  const allowed = Math.floor(candidate.length / CHARS_PER_ERROR);
   if (!allowed) return false;
   // 只算對角線附近的編輯距離。
   const width = allowed * 2 + 1;
@@ -150,6 +149,9 @@ export class DuplicateReplyGuard {
     const match = this.findRepeat();
     if (!this.text && this.held.length && this.now() - this.heldSince > MAX_WAIT_FOR_TEXT_MS) this.gaveUp = true;
 
+    // 內容都到了卻還不夠像重複，就別等可能晚很多的 turnComplete，免得句尾出現空檔。
+    if (content.generationComplete && match && !isDuplicate(match)) this.gaveUp = true;
+
     let output;
     if (!match || this.gaveUp || (!hasOutput && !this.held.length)) {
       output = [...this.release(), message];
@@ -195,10 +197,13 @@ export class DuplicateReplyGuard {
     }
     const head = this.text.slice(0, HEAD_CHARS);
     if (head.length < HEAD_CHARS) return null;
+    // 同一回合內必須一字不差：句型相同的兩句話常只差一兩個字。
     for (let start = this.text.indexOf(head, MIN_CHARS); start !== -1; start = this.text.indexOf(head, start + 1)) {
       const reference = this.text.slice(0, start);
       const repeated = this.text.slice(start);
-      if (repeatsFromStart(repeated, reference)) return { kind: "within-turn", start, repeated, reference };
+      if (!repeatsFromStart(repeated, reference, 0)) continue;
+      // 講到第三遍多半是刻意的（例如帶大家喊口號），整段保留。
+      return repeated.length > reference.length ? null : { kind: "within-turn", start, repeated, reference };
     }
     return null;
   }
