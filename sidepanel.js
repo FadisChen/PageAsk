@@ -19,6 +19,7 @@ import {
   SOURCE_TOKEN_WARNING_TOKENS,
   VOICES,
 } from "./js/constants.js";
+import { GuardedLiveSession } from "./js/duplicate-reply.js";
 import { parseSourceFile } from "./js/file-parser.js";
 import { setupSourceMenu } from "./js/source-menu.js";
 import {
@@ -27,7 +28,6 @@ import {
   checkRequiredModels,
   checkTavilyKey,
   friendlyApiError,
-  LiveSession,
   probeLiveModel,
 } from "./js/gemini.js";
 import {
@@ -572,7 +572,7 @@ async function startSession() {
     await state.audio.start({ captureMicrophone: useMicrophone });
     lipSync = new LipSyncAnalyzer(state.audio.getAnalyser());
     if (useMicrophone) renderMicrophonePermission("granted");
-    state.session = new LiveSession({
+    state.session = new GuardedLiveSession({
       apiKey: state.settings.apiKey,
       tavilyApiKey: state.settings.tavilyApiKey,
       liveModel: DEFAULT_LIVE_MODEL,

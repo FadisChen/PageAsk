@@ -49,6 +49,7 @@ flowchart LR
 - `sidepanel.js`：主產品介面、Live session、音訊、記憶、工具 feed 與確認 UI
 - `background.js`：執行 Chrome API、開啟 side panel、處理 runtime message
 - `js/gemini.js`：Gemini Live WebSocket、非同步 function calling、Tavily 網路搜尋、YouTube 與工具回應排程
+- `js/duplicate-reply.js`：Live 把同一段回覆講兩次時，自動移除第二次的語音與逐字稿；規則見 [ipad/IMPLEMENTATION.md](ipad/IMPLEMENTATION.md)，紀錄在 side panel 的 console（`repeatedReply`），尚未以真實 API 驗證
 - `js/places.js`：`find_place` 工具宣告、Google Places API (New) 文字搜尋與 key 驗證
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
 - `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
@@ -171,6 +172,7 @@ PageAsk/
 ├── js/
 │   ├── constants.js              # 模型、聲線、storage 與來源 token 上限
 │   ├── gemini.js                 # Gemini Live 與非同步 tools
+│   ├── duplicate-reply.js        # 移除 Live 重複回覆
 │   ├── audio.js                  # 麥克風與音訊播放
 │   ├── audio-capture-worklet.js  # 麥克風 AudioWorklet
 │   ├── screen-share.js           # 螢幕／鏡頭影格擷取
@@ -224,6 +226,7 @@ npm run build
 - PCM 音訊轉換、AudioWorklet 與文字模式
 - 檔案解析、PDF 頁序、來源大小與 URL 驗證
 - Gemini 4 Live setup、VAD、compression、resumption、重連與 tools（Avatar 為 `BLOCKING`，其餘 `NON_BLOCKING`）
+- 重複回覆的比對、暫扣與移除
 - 網路搜尋、YouTube、`WHEN_IDLE` function response 與取消流程
 - Avatar tools 靜默執行、字幕工具資訊過濾
 - optional permissions、瀏覽器工具安全 URL 與 mutation confirmation

@@ -1,5 +1,5 @@
-import { LiveSession } from "../js/gemini.js";
-import { toTraditionalChinese } from "../js/traditional-chinese.js";
+import { LiveSession } from "./gemini.js";
+import { toTraditionalChinese } from "./traditional-chinese.js";
 
 // Gemini Live 偶爾會把同一段回覆講兩次。這裡只比對逐字稿的字面，換句話說的重複不處理。
 const MIN_CHARS = 12; // 去掉標點後，短於此長度的回覆不判定為重複

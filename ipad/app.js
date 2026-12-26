@@ -9,6 +9,7 @@ import {
   SOURCE_TOKEN_WARNING_TOKENS,
   VOICES,
 } from "../js/constants.js";
+import { describeRepeatedReply, GuardedLiveSession } from "../js/duplicate-reply.js";
 import { parseSourceFile } from "../js/file-parser.js";
 import { setupSourceMenu } from "../js/source-menu.js";
 import {
@@ -59,7 +60,6 @@ import {
 } from "../js/places.js";
 import { mergePartial } from "../js/transcript.js";
 import { describeCorsError, isLikelyCorsError, withCorsMessage } from "./cors.js";
-import { describeRepeatedReply, GuardedLiveSession } from "./duplicate-reply.js";
 import { imageFileToJpegBytes } from "./image-frame.js";
 import { buildTranscriptDraft, createDraftStore, createLifecycle, draftToHistoryInput } from "./lifecycle.js";
 import { backupFilename, createBackup, downloadBackup, mergeImportedSettings, parseBackup } from "./backup.js";

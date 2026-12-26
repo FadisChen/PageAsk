@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeRepeatedReply, DuplicateReplyGuard, GuardedLiveSession, repeatsFromStart } from "../ipad/duplicate-reply.js";
+import { describeRepeatedReply, DuplicateReplyGuard, GuardedLiveSession, repeatsFromStart } from "../js/duplicate-reply.js";
 
 const REPLY = "今天台北天氣晴朗，最高溫大約二十八度，出門記得多喝水。";
 const OTHER = "這本書的第三章在談時間管理，重點是先做重要的事情。";
