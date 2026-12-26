@@ -17,7 +17,6 @@ import {
   checkRequiredModels,
   checkTavilyKey,
   friendlyApiError,
-  LiveSession,
   probeLiveModel,
   runWebSearch,
   WEB_SEARCH_FUNCTION_DECLARATION,
@@ -60,6 +59,7 @@ import {
 } from "../js/places.js";
 import { mergePartial } from "../js/transcript.js";
 import { describeCorsError, isLikelyCorsError, withCorsMessage } from "./cors.js";
+import { describeRepeatedReply, GuardedLiveSession } from "./duplicate-reply.js";
 import { imageFileToJpegBytes } from "./image-frame.js";
 import { buildTranscriptDraft, createDraftStore, createLifecycle, draftToHistoryInput } from "./lifecycle.js";
 import { backupFilename, createBackup, downloadBackup, mergeImportedSettings, parseBackup } from "./backup.js";
@@ -151,12 +151,12 @@ const elements = Object.fromEntries([
   "captionText", "transcriptButton", "transcriptDialog", "transcriptCloseButton", "latestTranscriptButton",
   "callActions", "startButton", "muteButton", "screenShareButton", "cameraButton", "cameraFlipButton", "screenshotButton", "screenshotInput",
   "cameraPreview", "cameraPermissionHelp", "endButton", "transcript", "transcriptEmpty",
-  "toolFeed", "toolFeedState", "toolItems", "composer", "textInput", "sendButton", "toastRegion",
+  "toolFeed", "toolFeedState", "toolItems", "repeatFeed", "repeatFeedState", "repeatItems", "composer", "textInput", "sendButton", "toastRegion",
   "microphoneNotice", "microphonePermissionTitle", "microphonePermissionText",
   "settingsDialog", "panelSettingsForm", "settingsCloseButton", "settingsCancelButton",
   "settingsApiKey", "settingsToggleKeyButton", "settingsTavilyKey", "settingsToggleTavilyKeyButton",
   "settingsMapsKey", "settingsToggleMapsKeyButton", "settingsMapsUseLocation",
-  "settingsApiKeyHint", "settingsVoiceName", "settingsAuxiliaryModel", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsKeepAwake", "settingsKeepAwakeHint",
+  "settingsApiKeyHint", "settingsVoiceName", "settingsAuxiliaryModel", "settingsShowCaption", "settingsProactiveVideo", "settingsTextOnly", "settingsKeepAwake", "settingsKeepAwakeHint", "settingsRemoveDuplicates",
   "settingsTestButton", "settingsTestStatus",
   "settingsCompanionPrompt", "settingsResetPromptButton", "settingsMemoryEnabled", "settingsMemoryBudget",
   "memoryUsage", "newMemoryButton", "newMemoryEditor", "newMemoryContent", "newMemoryLocked",
@@ -198,6 +198,7 @@ const state = {
   status: "ready",
   transcript: new TranscriptCollector(),
   tools: new Map(),
+  repeatedReplies: [],
   historyQuery: "",
   sessionStartedAt: null,
   cameraFacing: "user",
@@ -705,8 +706,10 @@ async function startSession() {
   state.muted = !useMicrophone;
   state.transcript = new TranscriptCollector();
   state.tools.clear();
+  state.repeatedReplies = [];
   state.needsResume = false;
   elements.toolFeed.open = false;
+  renderRepeatedReplies();
   setStatus(useMicrophone ? "permission" : "connecting");
   renderAll();
   void lifecycle.setConversationActive(true);
@@ -742,7 +745,7 @@ async function startSession() {
     if (state.audio !== audio) return;
     lipSync = new LipSyncAnalyzer(audio.getAnalyser());
     if (useMicrophone) renderMicrophonePermission("granted");
-    state.session = new LiveSession({
+    state.session = new GuardedLiveSession({
       apiKey: state.settings.apiKey,
       tavilyApiKey: "",
       liveModel: DEFAULT_LIVE_MODEL,
@@ -753,6 +756,7 @@ async function startSession() {
       toolHandlers,
       autoContinueIncompleteText: !useMicrophone,
       proactiveVideo: state.activeProactiveVideo,
+      removeDuplicateReplies: state.settings.ipad.removeDuplicateReplies,
     }, {
       onStatus: setStatus,
       onAudio: (bytes) => state.audio?.playPcm24k(bytes),
@@ -768,6 +772,7 @@ async function startSession() {
         avatarController?.playGesture(gesture);
       },
       onTool: handleToolEvent,
+      onRepeatedReply: handleRepeatedReply,
       onLog: (event, detail) => console.info("[live]", new Date().toISOString().slice(11, 23), event, JSON.stringify(detail)),
       onError: (error) => {
         // 背景中斷線不結束對談：回到前景時 handleForeground 會用 resumption handle 重連。
@@ -809,6 +814,7 @@ async function openSettings() {
   elements.settingsVoiceName.value = state.settings.voiceName;
   elements.settingsAuxiliaryModel.value = state.settings.auxiliaryModel;
   elements.settingsKeepAwake.checked = state.settings.ipad.keepAwake;
+  elements.settingsRemoveDuplicates.checked = state.settings.ipad.removeDuplicateReplies;
   elements.settingsApiKeyHint.classList.toggle("is-hidden", Boolean(state.settings.apiKey));
   elements.settingsShowCaption.checked = state.settings.showCaption;
   elements.settingsProactiveVideo.checked = state.settings.proactiveVideo;
@@ -1035,7 +1041,10 @@ function readSettingsForm() {
     mapsUseLocation: elements.settingsMapsUseLocation.checked,
     voiceName: elements.settingsVoiceName.value,
     auxiliaryModel,
-    ipad: cleanIpadSettings({ keepAwake: elements.settingsKeepAwake.checked }),
+    ipad: cleanIpadSettings({
+      keepAwake: elements.settingsKeepAwake.checked,
+      removeDuplicateReplies: elements.settingsRemoveDuplicates.checked,
+    }),
     showCaption: elements.settingsShowCaption.checked,
     proactiveVideo: elements.settingsProactiveVideo.checked,
     textOnly: elements.settingsTextOnly.checked,
@@ -1331,6 +1340,31 @@ function handleToolEvent(event) {
   state.tools.set(event.id, event);
   while (state.tools.size > 8) state.tools.delete(state.tools.keys().next().value);
   renderTools();
+}
+
+function handleRepeatedReply(report) {
+  state.repeatedReplies.push(report);
+  if (state.repeatedReplies.length > 30) state.repeatedReplies.shift();
+  renderRepeatedReplies();
+  if (describeRepeatedReply(report).duplicate) toast(report.removed ? "已移除一段重複回覆。" : "偵測到重複回覆，已記錄。");
+}
+
+function renderRepeatedReplies() {
+  const reports = state.repeatedReplies.map((report) => ({ ...report, ...describeRepeatedReply(report) }));
+  const duplicates = reports.filter((report) => report.duplicate).length;
+  elements.repeatFeedState.textContent = reports.length ? `重複 ${duplicates} 次／共 ${reports.length} 筆` : "尚未偵測到";
+  elements.repeatItems.replaceChildren(...reports.reverse().map((report) => {
+    const item = document.createElement("div");
+    item.className = "tool-item";
+    const title = document.createElement("strong");
+    title.textContent = `${new Date(report.at).toLocaleTimeString("zh-TW", { hour12: false })} ${report.title}`;
+    const detail = document.createElement("div");
+    detail.textContent = report.detail;
+    const preview = document.createElement("div");
+    preview.textContent = `「${report.preview}」`;
+    item.append(title, detail, preview);
+    return item;
+  }));
 }
 
 // 工具失敗時回傳給模型的訊息；CORS 失敗改成明確說明。

@@ -215,6 +215,10 @@
         <summary><span class="tool-feed-title">工具結果</span><span class="tool-feed-state" id="toolFeedState">0 項結果</span></summary>
         <div class="tool-items" id="toolItems" aria-live="polite"></div>
       </details>
+      <details class="tool-feed" id="repeatFeed">
+        <summary><span class="tool-feed-title">重複回覆紀錄</span><span class="tool-feed-state" id="repeatFeedState">尚未偵測到</span></summary>
+        <div class="tool-items" id="repeatItems"></div>
+      </details>
     </div>
   </dialog>
 
@@ -295,6 +299,11 @@
         <label class="switch-row" for="settingsKeepAwake">
           <span><strong>對談時保持螢幕不鎖定</strong><small id="settingsKeepAwakeHint">對談中使用螢幕喚醒鎖，避免 iPad 自動鎖定。</small></span>
           <input id="settingsKeepAwake" type="checkbox">
+        </label>
+
+        <label class="switch-row" for="settingsRemoveDuplicates">
+          <span><strong>自動移除重複回覆（測試中）</strong><small>同一段話講第二次時，不播放也不寫入逐字稿。關閉時只在逐字稿視窗留下紀錄；下次開始對談生效</small></span>
+          <input id="settingsRemoveDuplicates" type="checkbox">
         </label>
 
         <section class="dialog-section" aria-labelledby="companionSettingsTitle">

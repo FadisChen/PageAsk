@@ -58,6 +58,7 @@ Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `n
 音訊與對談
 - [ ] 在「開始對談」點擊中建立並 resume `AudioContext`，有聲音輸出（48 kHz 收音與重取樣）
 - [ ] Gemini Live 語音往返、插話、字幕、純文字模式
+- [ ] 重複回覆：先維持設定「自動移除重複回覆」關閉，對談後看「逐字稿 → 重複回覆紀錄」是否出現重複、有無誤判；再開啟設定，確認第二次不播放、正常回覆沒有被切掉
 - [ ] 來電或 Siri 之後 `AudioContext` 進入 `interrupted`，回到 App 能恢復（必要時點一下畫面）
 - [ ] 切到背景再回來，麥克風 track 已 `ended` 時能重新取得
 - [ ] 背景超過 8 秒再回到前景，自動以 resumption handle 重連並顯示「重新連線中」
