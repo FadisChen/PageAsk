@@ -73,11 +73,15 @@ test("small transcription, punctuation and script differences still count as dup
 });
 
 test("asking to hear it again keeps the repeated reply and only logs it", () => {
-  for (const input of [user("再說一次"), (guard) => guard.noteSent({ clientContent: { turnComplete: true } })]) {
-    const result = run([...say(REPLY), done, input, ...say(REPLY), done]);
-    assert.equal(result.text, REPLY + REPLY);
-    assert.deepEqual(result.reports.map(({ kind, removed }) => ({ kind, removed })), [{ kind: "kept", removed: false }]);
-  }
+  const result = run([...say(REPLY), done, user("再說一次"), ...say(REPLY), done]);
+  assert.equal(result.text, REPLY + REPLY);
+  assert.deepEqual(result.reports.map(({ kind, removed }) => ({ kind, removed })), [{ kind: "kept", removed: false }]);
+});
+
+test("a typed request keeps the repeated reply, even when sent before the first reply ended", () => {
+  const typed = (guard) => guard.noteSent({ clientContent: { turnComplete: true } });
+  assert.equal(run([...say(REPLY), done, typed, ...say(REPLY), done]).text, REPLY + REPLY);
+  assert.equal(run([...say(REPLY), typed, done, ...say(REPLY), done]).text, REPLY + REPLY);
 });
 
 test("user transcription arriving mid-repeat releases the held reply", () => {

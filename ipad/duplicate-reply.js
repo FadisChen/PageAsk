@@ -105,7 +105,8 @@ export class DuplicateReplyGuard {
   }
 
   noteSent(message) {
-    if (message.clientContent?.turnComplete) this.userInput = true;
+    // 要求回覆的文字送出後，再講一次相同內容是回答，不是重複；舊回合的結束也不能讓比對恢復。
+    if (message.clientContent?.turnComplete) this.reset();
     for (const response of message.toolResponse?.functionResponses || []) this.tools.push(response.name);
   }
 
