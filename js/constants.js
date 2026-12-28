@@ -12,7 +12,7 @@ export function getLiveModelOption(id) {
     || LIVE_MODEL_OPTIONS.find((option) => option.id === DEFAULT_LIVE_MODEL);
 }
 
-export const AUXILIARY_MODEL = "gemini-3.5-flash-lite";
+export const AUXILIARY_MODEL = "gemini-flash-lite-latest";
 
 export const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 export const WS_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";

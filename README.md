@@ -31,7 +31,7 @@ Side panel 統一管理語音、字幕、Avatar、來源、設定、歷史紀錄
 - Live session 使用 context window compression（25,000 tokens 觸發、sliding window 目標 8,000 tokens）、session resumption 與 GoAway/斷線重連。
 - 純文字回應若停在明顯未完成的句子，client 會自動要求最多兩次續接；語音模式則維持一般 turn 完成流程。
 - 表情與動作工具只控制角色，不列入工具 feed 或口語回覆；網路搜尋、YouTube 與瀏覽器工具結果才會顯示在工具區。
-- 結束對談時會保存逐字稿歷史；陪伴模式若啟用記憶，會再以輔助模型（預設 `gemini-3.5-flash-lite`，可在設定中修改）整理未鎖定記憶。
+- 結束對談時會保存逐字稿歷史；陪伴模式若啟用記憶，會再以輔助模型（預設 `gemini-flash-lite-latest`，可在設定中修改）整理未鎖定記憶。
 
 ## 系統架構
 
@@ -89,7 +89,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | Live model | `gemini-4-live` | 固定 allowlist | 即時雙向語音與文字對談 |
 | Search API | Tavily Search | 使用者自備 API key（選填） | 網路搜尋（`search_depth: basic`，每次 1 credit） |
 | Maps API | Google Places API (New) Text Search | 使用者自備 API key（選填，需在 Google Cloud 啟用 Places API (New)） | 地圖查詢（`find_place`） |
-| Auxiliary model | `gemini-3.5-flash-lite` | 預設值，可在設定表單修改 | YouTube 分析與記憶整理 |
+| Auxiliary model | `gemini-flash-lite-latest` | 預設值，可在設定表單修改 | YouTube 分析與記憶整理 |
 | 真人 Avatar | WebGL 網格變形 + 本機 WebP 表情圖 | Deskmate 的 Luna | 12 種表情、嘴型、眨眼、眼神、呼吸與微晃、跟著指標轉頭、點擊反應 |
 | File parsing | PDF.js、OpenCC | vendor 目錄內嵌 | PDF 文字抽取與簡體轉臺灣繁體中文 |
 | Build | Vite | `^7.1.5` | 打包 side panel 與 service worker |

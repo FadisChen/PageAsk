@@ -10,7 +10,7 @@
 - 擴充版行為不能改變：`npm test`、`npm run build` 必須維持通過，`dist/` 產物維持不變。
 - 不新增任何 npm 依賴（Vite 已足夠）。不使用 CDN 或遠端 script。
 - 能抽成純函式的邏輯就放進可測試的模組，並在 `tests/` 新增 `ipad-*.test.mjs`。
-- 只使用既有的模型 ID（`gemini-4-live`、`gemini-3.5-flash-lite`），`tests/static.test.mjs` 會檢查。
+- 只使用既有的模型 ID（`gemini-4-live`、`gemini-flash-lite-latest`），`tests/static.test.mjs` 會檢查。
 
 ## 1. 目標裝置的限制
 

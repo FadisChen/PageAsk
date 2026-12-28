@@ -77,7 +77,7 @@ test("updated source text retains untrusted reference boundaries", () => {
 test("production model configuration uses Gemini 4 Live and the auxiliary model", () => {
   assert.equal(DEFAULT_LIVE_MODEL, "gemini-4-live");
   assert.deepEqual(LIVE_MODEL_OPTIONS.map((option) => option.id), ["gemini-4-live"]);
-  assert.equal(AUXILIARY_MODEL, "gemini-3.5-flash-lite");
+  assert.equal(AUXILIARY_MODEL, "gemini-flash-lite-latest");
 });
 
 test("web search rules are added to prompts only when search is enabled", () => {

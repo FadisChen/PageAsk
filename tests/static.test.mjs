@@ -37,7 +37,7 @@ test("production source contains only the approved models and no fallback provid
   const source = (await Promise.all(productionFiles.map((file) => readFile(file, "utf8")))).join("\n");
   const modelNames = [...source.matchAll(/gemini-[a-z0-9.-]+/gi)].map((match) => match[0]);
   assert.deepEqual([...new Set(modelNames)].sort(), [
-    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
     "gemini-4-live",
   ]);
   // find_place uses the Places REST API with the user's own key; Gemini's built-in googleMaps tool stays off.
