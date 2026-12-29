@@ -66,6 +66,8 @@ import {
   runPlaceSearch,
 } from "./js/places.js";
 import { mergePartial } from "./js/transcript.js";
+import { buildMindmapDeclaration, buildMindmapRules, MINDMAP_TOOL_NAME } from "./js/mindmap.js";
+import { createMindmapPanel, createMindmapToolHandlers } from "./js/mindmap-panel.js";
 
 if (globalThis.pdfjsLib?.GlobalWorkerOptions) {
   globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdf.worker.min.js");
@@ -121,7 +123,7 @@ export class TranscriptCollector {
 }
 
 const elements = Object.fromEntries([
-  "settingsButton", "historyButton", "readingModeButton", "companionModeButton",
+  "settingsButton", "historyButton", "mindmapButton", "sourceMindmapButton", "transcriptMindmapButton", "readingModeButton", "companionModeButton",
   "sourceSection", "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
   "sourceLink", "sourceWarning", "pageButton", "pickBlockButton", "uploadButton", "fileInput", "clearSourceButton",
   "sourceActions", "sourceMenuButton", "sourceMenuList",
@@ -197,6 +199,15 @@ function populateVoiceOptions(select) {
 
 populateVoiceOptions(elements.settingsVoiceName);
 
+const mindmapPanel = createMindmapPanel({
+  getText: mindmapText,
+  getSettings: () => ({ apiKey: state.settings.apiKey, model: state.settings.auxiliaryModel }),
+  onNeedKey: openSettings,
+  enlarge: () => void chrome.tabs.create({ url: new URL("mindmap.html", location.href).href }),
+});
+elements.mindmapButton.addEventListener("click", () => void mindmapPanel.showLast());
+elements.sourceMindmapButton.addEventListener("click", () => void mindmapPanel.start("source"));
+elements.transcriptMindmapButton.addEventListener("click", () => void mindmapPanel.start("conversation"));
 elements.settingsButton.addEventListener("click", openSettings);
 elements.voiceStage.addEventListener("pointermove", followAvatarPointer);
 elements.trueManAvatarCanvas.addEventListener("pointerdown", (event) => { followAvatarPointer(event); avatarController?.tap?.(); });
@@ -495,6 +506,14 @@ async function handleFileUpload(event) {
   }
 }
 
+// 對話只能用 preview()；snapshot() 會清空緩衝，讓歷史紀錄出現重複句子。
+function mindmapText(scope) {
+  if (scope === "source") return state.source ? `${state.source.title}\n${state.source.text}` : "";
+  return state.transcript.preview()
+    .map((line) => `${line.role === "user" ? "使用者" : "小書僮"}：${line.text}`)
+    .join("\n");
+}
+
 async function startSession() {
   if (state.started || state.ending || state.memoryProcessing) return;
   state.settings = await loadSettings();
@@ -552,12 +571,15 @@ async function startSession() {
     )
     : buildSystemInstruction(state.source, { webSearch });
   const mapsEnabled = Boolean(state.settings.mapsApiKey);
-  const workspaceInstruction = `${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
+  const companion = mode === "companion";
+  const workspaceInstruction = `${buildMindmapRules({ companion })}${state.browserToolsGranted ? BROWSER_TOOL_SYSTEM_INSTRUCTION : ""}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   const additionalToolDeclarations = [
+    buildMindmapDeclaration({ companion }),
     ...(state.browserToolsGranted ? BROWSER_TOOL_DECLARATIONS : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
+    ...createMindmapToolHandlers(mindmapPanel, { companion }),
     ...(state.browserToolsGranted ? createBrowserToolHandlers() : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
@@ -1555,6 +1577,8 @@ function renderControls() {
   elements.uploadButton.disabled = state.ending || state.memoryProcessing;
   elements.clearSourceButton.disabled = !state.source || state.ending || state.memoryProcessing || Boolean(sourceBusyLabel);
   renderSourceMenu();
+  elements.sourceMindmapButton.classList.toggle("is-hidden", !state.source);
+  elements.sourceMindmapButton.disabled = state.ending || state.memoryProcessing;
   elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
   elements.settingsTextOnly.disabled = controlsLocked;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
@@ -1600,6 +1624,7 @@ function renderTranscript() {
     elements.captionText.textContent = caption;
     elements.captionText.scrollTop = elements.captionText.scrollHeight;
   }
+  elements.transcriptMindmapButton.disabled = !lines.length;
   if (!elements.transcriptDialog.open) return;
   if (!lines.length) {
     if (elements.transcriptEmpty.parentElement !== elements.transcript) {
@@ -1686,6 +1711,7 @@ function browserToolLabel(name) {
     download_file: "下載檔案",
     navigate_tab: "導覽分頁",
     close_tab: "關閉分頁",
+    [MINDMAP_TOOL_NAME]: "心智圖",
   })[name] || "瀏覽器工具";
 }
 

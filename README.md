@@ -11,6 +11,7 @@ PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live �
 - 陪伴模式：不需要來源即可開始對談
 - Gemini 4 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
 - Side panel 內顯示 Luna 真人 2D Avatar，支援表情、待機動作與 lip-sync
+- 心智圖：把閱讀來源或本場對話整理成心智圖與摘要（按鈕或直接用說的），可縮放、放大分頁檢視、下載 SVG／PNG；只保留最後一張
 - Tavily 網路搜尋、Google 地圖查詢（皆選填 BYOK）與非同步 YouTube 影片分析
 - 陪伴人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
 - 對談歷史紀錄：搜尋、展開逐字稿、釘選、刪除與匯出 Markdown
@@ -50,6 +51,7 @@ flowchart LR
 - `background.js`：執行 Chrome API、開啟 side panel、處理 runtime message
 - `js/gemini.js`：Gemini Live WebSocket、非同步 function calling、Tavily 網路搜尋、YouTube 與工具回應排程
 - `js/duplicate-reply.js`：Live 把同一段回覆講兩次時，自動移除第二次的語音與逐字稿；規則見 [ipad/IMPLEMENTATION.md](ipad/IMPLEMENTATION.md)，紀錄在 side panel 的 console（`repeatedReply`），尚未以真實 API 驗證
+- `js/mindmap.js` / `js/mindmap-view.js` / `js/mindmap-panel.js`：心智圖的產生與版面、SVG 繪製與匯出、兩版共用的對話框；放大分頁是 `mindmap.html`，設計見 [docs/architecture.md](docs/architecture.md)
 - `js/places.js`：`find_place` 工具宣告、Google Places API (New) 文字搜尋與 key 驗證
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
 - `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
@@ -69,6 +71,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | `search_web` | 以 Tavily 搜尋補充即時來源 | 僅在設定 Tavily API key 時提供；結果以 `WHEN_IDLE` 回傳 |
 | `find_place` | 以 Google 地圖查詢地點、地址、評分與營業狀態 | 僅在設定 Google Maps API key 時提供；可選用目前位置作為 5 公里偏好範圍；結果以 `WHEN_IDLE` 回傳，側欄同時顯示地點卡片 |
 | `analyze_youtube_video` | 分析公開 YouTube 影片與指定時間片段 | 輔助模型（預設 Gemini 3.5 Flash-Lite），非同步執行 |
+| `create_mind_map` | 把目前來源或本場對話整理成心智圖 | 一律提供（陪伴模式只整理對話）；以輔助模型產生，只把標題與摘要回傳給 Live，結果以 `WHEN_IDLE` 回傳 |
 | `set_avatar_emotion` | 設定 Avatar 情緒 | `BLOCKING`，回覆立即回傳，避免重複回答 |
 | `play_avatar_gesture` | 播放 Avatar 手勢 | `BLOCKING`，回覆立即回傳，避免重複回答 |
 
@@ -157,6 +160,7 @@ dist/
 - 目前來源保存在 `chrome.storage.session`，Chrome 重啟後會清除。
 - Side panel 隱藏或卸載時，若沒有進行中的對談／記憶整理，暫存來源與當前字幕會清除；歷史、設定與長期記憶不受影響。
 - 陪伴模式長期記憶、歷史紀錄與設定保存在本機 extension storage。
+- 產生心智圖時，閱讀來源或本場逐字稿會傳送給 Gemini 輔助模型。最後一張心智圖（標題、摘要、節點，不含原文）保存在本機，移除來源不會刪除它。
 - 原始檔案會先在瀏覽器本機抽取文字，不會上傳至 Gemini Files API；抽取結果才會送往 Gemini。
 - 字幕、音訊、網路搜尋工作與 Live session handle 只存在記憶體；逐字稿在使用者結束對談後才用於歷史紀錄與記憶整理。
 - 瀏覽器 tools 只在使用者授權後啟用；會改變瀏覽器狀態的操作仍需要逐項確認。
@@ -168,6 +172,7 @@ PageAsk/
 ├── background.js                 # MV3 service worker 與 Chrome API
 ├── content-picker.js              # 網頁區塊選取器
 ├── sidepanel.html / sidepanel.js # 主工作區
+├── mindmap.html / mindmap.js     # 心智圖放大分頁
 ├── styles.css                    # Side panel 樣式
 ├── js/
 │   ├── constants.js              # 模型、聲線、storage 與來源 token 上限
@@ -177,6 +182,8 @@ PageAsk/
 │   ├── audio-capture-worklet.js  # 麥克風 AudioWorklet
 │   ├── screen-share.js           # 螢幕／鏡頭影格擷取
 │   ├── file-parser.js             # PDF、文字、JSON 來源解析
+│   ├── mindmap*.js                # 心智圖產生、繪製與對話框
+│   ├── save-file.js               # 下載／分享檔案
 │   ├── history.js                # 對談歷史建立、搜尋與匯出
 │   ├── memory.js                 # 記憶 token 預算與會後整理
 │   ├── transcript.js              # 串流字幕合併與工具回覆過濾

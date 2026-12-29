@@ -59,6 +59,8 @@ import {
   runPlaceSearch,
 } from "../js/places.js";
 import { mergePartial } from "../js/transcript.js";
+import { buildMindmapDeclaration, buildMindmapRules, MINDMAP_TOOL_NAME } from "../js/mindmap.js";
+import { createMindmapPanel, createMindmapToolHandlers } from "../js/mindmap-panel.js";
 import { describeCorsError, isLikelyCorsError, withCorsMessage } from "./cors.js";
 import { imageFileToJpegBytes } from "./image-frame.js";
 import { buildTranscriptDraft, createDraftStore, createLifecycle, draftToHistoryInput } from "./lifecycle.js";
@@ -136,7 +138,7 @@ export class TranscriptCollector {
 }
 
 const elements = Object.fromEntries([
-  "settingsButton", "historyButton", "readingModeButton", "companionModeButton",
+  "settingsButton", "historyButton", "mindmapButton", "sourceMindmapButton", "transcriptMindmapButton", "readingModeButton", "companionModeButton",
   "sourceSection", "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
   "sourceLink", "sourceWarning", "pasteSourceButton", "urlSourceButton", "uploadButton", "fileInput", "clearSourceButton",
   "sourceActions", "sourceMenuButton", "sourceMenuList",
@@ -234,6 +236,18 @@ function populateVoiceOptions(select) {
 
 populateVoiceOptions(elements.settingsVoiceName);
 
+const mindmapPanel = createMindmapPanel({
+  getText: mindmapText,
+  getSettings: () => ({ apiKey: state.settings.apiKey, model: state.settings.auxiliaryModel }),
+  onNeedKey: openSettings,
+  enlarge: (button, dialog) => {
+    button.textContent = dialog.classList.toggle("is-fullscreen") ? "縮小檢視" : "放大檢視";
+  },
+  share: true,
+});
+elements.mindmapButton.addEventListener("click", () => void mindmapPanel.showLast());
+elements.sourceMindmapButton.addEventListener("click", () => void mindmapPanel.start("source"));
+elements.transcriptMindmapButton.addEventListener("click", () => void mindmapPanel.start("conversation"));
 elements.settingsButton.addEventListener("click", openSettings);
 elements.voiceStage.addEventListener("pointermove", followAvatarPointer);
 elements.trueManAvatarCanvas.addEventListener("pointerdown", (event) => { followAvatarPointer(event); avatarController?.tap?.(); });
@@ -655,6 +669,14 @@ async function handleBackupFile(event) {
   }
 }
 
+// 對話只能用 preview()；snapshot() 會清空緩衝，讓歷史紀錄出現重複句子。
+function mindmapText(scope) {
+  if (scope === "source") return state.source ? `${state.source.title}\n${state.source.text}` : "";
+  return state.transcript.preview()
+    .map((line) => `${line.role === "user" ? "使用者" : "小書僮"}：${line.text}`)
+    .join("\n");
+}
+
 // 注意：Safari 要求 AudioContext 在點擊的同步呼叫鏈中建立並 resume，
 // 所以在 audio.prepare() 之前不能有任何 await（設定與記憶都用記憶體中的最新狀態）。
 async function startSession() {
@@ -726,13 +748,16 @@ async function startSession() {
     )
     : buildSystemInstruction(state.source, { webSearch });
   const mapsEnabled = Boolean(mapsApiKey);
-  const workspaceInstruction = mapsEnabled ? buildFindPlaceRules({ webSearch }) : "";
+  const companion = mode === "companion";
+  const workspaceInstruction = `${buildMindmapRules({ companion })}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   // 網路搜尋改由 iPad 版自己的 handler 執行，才能把 CORS 失敗轉成清楚的說明。
   const additionalToolDeclarations = [
+    buildMindmapDeclaration({ companion }),
     ...(webSearch ? [{ ...WEB_SEARCH_FUNCTION_DECLARATION, behavior: "NON_BLOCKING" }] : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
+    ...createMindmapToolHandlers(mindmapPanel, { companion }),
     ...(webSearch ? createSearchToolHandlers(tavilyApiKey) : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
@@ -1706,6 +1731,8 @@ function renderControls() {
   elements.uploadButton.disabled = state.ending || state.memoryProcessing;
   elements.clearSourceButton.disabled = !state.source || state.ending || state.memoryProcessing || Boolean(sourceBusyLabel);
   renderSourceMenu();
+  elements.sourceMindmapButton.classList.toggle("is-hidden", !state.source);
+  elements.sourceMindmapButton.disabled = state.ending || state.memoryProcessing;
   elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
   elements.settingsTextOnly.disabled = controlsLocked;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
@@ -1754,6 +1781,7 @@ function renderTranscript() {
     elements.captionText.textContent = caption;
     elements.captionText.scrollTop = elements.captionText.scrollHeight;
   }
+  elements.transcriptMindmapButton.disabled = !lines.length;
   if (!elements.transcriptDialog.open) return;
   if (!lines.length) {
     if (elements.transcriptEmpty.parentElement !== elements.transcript) {
@@ -1820,7 +1848,7 @@ function renderGenericToolItem(event) {
   const item = document.createElement("div");
   item.className = "tool-item";
   const title = document.createElement("strong");
-  title.textContent = `${event.name || "工具"} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
+  title.textContent = `${event.name === MINDMAP_TOOL_NAME ? "心智圖" : event.name || "工具"} · ${event.status === "loading" ? "執行中" : event.status === "complete" ? "完成" : "失敗"}`;
   const detail = document.createElement("span");
   detail.textContent = event.error || "";
   item.append(title, detail);

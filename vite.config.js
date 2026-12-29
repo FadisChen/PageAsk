@@ -14,6 +14,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         sidepanel: resolve(root, "sidepanel.html"),
+        mindmap: resolve(root, "mindmap.html"),
         background: resolve(root, "background.js"),
       },
       output: {

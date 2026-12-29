@@ -21,6 +21,7 @@
         <h1>小書僮</h1>
       </div>
       <div class="masthead-actions">
+        <button class="icon-button" id="mindmapButton" type="button" aria-label="查看上次的心智圖" title="查看上次的心智圖">🧠</button>
         <button class="icon-button" id="historyButton" type="button" aria-label="開啟歷史紀錄" title="歷史紀錄">🕘</button>
         <button class="icon-button" id="settingsButton" type="button" aria-label="開啟設定" title="設定">⚙</button>
       </div>
@@ -53,6 +54,7 @@
           </div>
         </div>
         <button class="button button-secondary is-hidden" id="clearSourceButton" type="button" disabled>移除來源</button>
+        <button class="button button-secondary is-hidden" id="sourceMindmapButton" type="button">來源心智圖</button>
         <input id="fileInput" type="file" accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain,text/markdown,text/csv,application/json" hidden>
       </div>
     </section>
@@ -135,6 +137,7 @@
     </div>
     <div class="transcript-dialog-footer">
       <button class="button button-secondary button-small is-hidden" id="latestTranscriptButton" type="button">回到最新 ↓</button>
+      <button class="button button-secondary button-small" id="transcriptMindmapButton" type="button" disabled>對談心智圖</button>
       <details class="tool-feed is-hidden" id="toolFeed">
         <summary><span class="tool-feed-title">工具結果</span><span class="tool-feed-state" id="toolFeedState">0 項結果</span></summary>
         <div class="tool-items" id="toolItems" aria-live="polite"></div>

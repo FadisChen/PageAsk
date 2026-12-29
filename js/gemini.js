@@ -1079,10 +1079,10 @@ export function appearsIncomplete(text) {
   return !/[。！？!?….」』）】”’》〉〕］]$/u.test(value);
 }
 
-async function readJson(response) {
+export async function readJson(response) {
   return response.json().catch(() => ({}));
 }
 
-function httpErrorFromData(response, data, model) {
+export function httpErrorFromData(response, data, model) {
   return new Error(`HTTP ${response.status}：${data?.error?.message || response.statusText || "請求失敗"}（${model}）`);
 }

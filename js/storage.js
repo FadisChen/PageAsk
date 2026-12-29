@@ -9,10 +9,12 @@ import {
   MAX_MEMORY_BUDGET_TOKENS,
   MAX_MEMORY_CHARS,
   MEMORIES_KEY,
+  MINDMAP_KEY,
   SETTINGS_KEY,
   SOURCE_KEY,
   VOICES,
 } from "./constants.js";
+import { validateNodes } from "./mindmap-layout.js";
 import { createChromeBackend } from "./platform/storage-backends.js";
 
 let backend = null;
@@ -151,6 +153,30 @@ export function updateMemory(current, content, locked = current?.locked, {
     createdAt: current.createdAt,
     updatedAt: Date.now(),
   });
+}
+
+export async function loadMindmap() {
+  return cleanMindmap(await getBackend().get("local", MINDMAP_KEY));
+}
+
+export async function saveMindmap(value) {
+  const record = cleanMindmap(value);
+  if (record) await getBackend().set("local", MINDMAP_KEY, record);
+  return record;
+}
+
+export function cleanMindmap(value) {
+  if (!value || typeof value !== "object") return null;
+  let nodes;
+  try { nodes = validateNodes(value.nodes); }
+  catch { return null; }
+  return {
+    title: cleanString(value.title, "未命名", 240),
+    summary: typeof value.summary === "string" ? value.summary.trim() : "",
+    nodes,
+    scope: value.scope === "conversation" ? "conversation" : "source",
+    createdAt: Number(value.createdAt) || Date.now(),
+  };
 }
 
 export async function loadHistory() {

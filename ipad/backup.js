@@ -1,3 +1,4 @@
+import { saveFile } from "../js/save-file.js";
 import { cleanHistory, cleanMemories } from "../js/storage.js";
 import { applyIpadDefaults } from "./settings.js";
 
@@ -58,27 +59,6 @@ export function backupFilename(date = new Date(), { includeKeys = false } = {}) 
 
 // 有 canShare({ files }) 時用分享表單（可存到「檔案」），否則用 <a download>。回傳 "shared" | "downloaded" | "cancelled"。
 export async function downloadBackup(backup, filename, { nav = globalThis.navigator, doc = globalThis.document } = {}) {
-  const json = JSON.stringify(backup, null, 2);
-  if (typeof nav?.share === "function" && typeof nav?.canShare === "function" && typeof File === "function") {
-    const file = new File([json], filename, { type: "application/json" });
-    if (nav.canShare({ files: [file] })) {
-      try {
-        await nav.share({ files: [file], title: "PageAsk 備份" });
-        return "shared";
-      } catch (error) {
-        if (error?.name === "AbortError") return "cancelled";
-        // 其他錯誤（例如需要使用者手勢）改走下載。
-      }
-    }
-  }
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.hidden = true;
-  doc.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return "downloaded";
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  return saveFile(blob, filename, { share: true, title: "PageAsk 備份", nav, doc });
 }

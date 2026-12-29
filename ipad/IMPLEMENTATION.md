@@ -162,6 +162,11 @@ LiveSession 已經支援 `additionalToolDeclarations` 和 `toolHandlers`，iPad 
 - `search_web`：有 Tavily key 才提供（既有邏輯）
 - `find_place`：有 Maps key 才提供（沿用 `js/places.js`）
 - `analyze_youtube_video`、`set_avatar_emotion`、`play_avatar_gesture`：既有
+- `create_mind_map`：一律提供（見下節）
+
+### 心智圖
+
+與擴充版共用 `js/mindmap*.js`，規格見 `docs/features.md`。差異：「放大檢視」是全螢幕對話框而非新分頁；下載優先用分享表單（`js/save-file.js`）。最後一張心智圖存在 IndexedDB 的 `local:pageAskMindMap`，備份檔不包含。
 
 **CORS 錯誤處理**：`fetch` 拋出 `TypeError`（無 HTTP 回應）時，tool 回傳錯誤 `"此服務無法從瀏覽器直接連線（可能是 CORS 限制）。"`；設定頁的「測試並儲存」遇到相同錯誤時，也要顯示這段說明，而不是一般的 key 錯誤。這段判斷寫成純函式並加上測試。
 

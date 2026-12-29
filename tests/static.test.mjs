@@ -21,7 +21,7 @@ test("manifest uses minimum MV3 permissions and local-only extension code", asyn
 });
 
 test("HTML IDs are unique and all script resources are local", async () => {
-  for (const file of ["sidepanel.html"]) {
+  for (const file of ["sidepanel.html", "mindmap.html"]) {
     const html = await readFile(path.join(root, file), "utf8");
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length, `${file} contains duplicate IDs`);
@@ -37,8 +37,8 @@ test("production source contains only the approved models and no fallback provid
   const source = (await Promise.all(productionFiles.map((file) => readFile(file, "utf8")))).join("\n");
   const modelNames = [...source.matchAll(/gemini-[a-z0-9.-]+/gi)].map((match) => match[0]);
   assert.deepEqual([...new Set(modelNames)].sort(), [
-    "gemini-flash-lite-latest",
     "gemini-4-live",
+    "gemini-flash-lite-latest",
   ]);
   // find_place uses the Places REST API with the user's own key; Gemini's built-in googleMaps tool stays off.
   assert.doesNotMatch(source, /googleMaps\s*:|<all_urls>/i);
@@ -81,9 +81,7 @@ test("block picker does not reject a tab only because its URL is unavailable", a
 });
 
 test("composer sends on Enter and inserts a newline only on Ctrl+Enter", async () => {
-  const html = await readFile(path.join(root, "sidepanel.html"), "utf8");
   const script = await readFile(path.join(root, "sidepanel.js"), "utf8");
-  assert.match(html, /Enter 送出 · Ctrl\+Enter 換行/);
   assert.match(script, /event\.ctrlKey/);
   assert.match(script, /setRangeText\(/);
   assert.match(script, /composer\.requestSubmit\(\)/);

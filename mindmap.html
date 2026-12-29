@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageAsk 心智圖</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="mindmap-page">
+  <header class="mindmap-page-header">
+    <h1 id="pageTitle">心智圖</h1>
+    <div class="mindmap-actions">
+      <button class="button button-secondary button-small" id="fitButton" type="button">重設檢視</button>
+      <button class="button button-secondary button-small" id="svgButton" type="button">下載 SVG</button>
+      <button class="button button-secondary button-small" id="pngButton" type="button">下載 PNG</button>
+    </div>
+  </header>
+  <div class="mindmap-canvas" id="canvas"></div>
+  <p class="mindmap-summary" id="summary"></p>
+  <script type="module" src="mindmap.js"></script>
+</body>
+</html>

@@ -568,3 +568,19 @@ h1, h2, h3, p { margin-top: 0; }
 @media (max-height: 480px) {
   .panel-shell { min-height: 480px; }
 }
+
+.mindmap-dialog { width: min(720px, calc(100vw - 16px)); height: calc(100dvh - 24px); }
+.mindmap-dialog[open] { display: flex; flex-direction: column; }
+.mindmap-dialog .dialog-header { padding: 12px 16px; }
+.mindmap-dialog .dialog-header h2 { font-size: 18px; overflow-wrap: anywhere; }
+.mindmap-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; font-size: 12px; background: var(--green-soft); }
+.mindmap-status.is-error { color: #6d2b20; background: #f6dcd5; }
+.mindmap-canvas { flex: 1; min-height: 160px; overflow: hidden; background: #fff; touch-action: none; cursor: grab; user-select: none; }
+.mindmap-canvas svg { display: block; }
+.mindmap-summary { margin: 0; max-height: 24dvh; overflow: auto; padding: 10px 16px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.mindmap-summary:empty { display: none; }
+.mindmap-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--rule); }
+.mindmap-page { display: flex; flex-direction: column; height: 100dvh; }
+.mindmap-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; }
+.mindmap-page-header h1 { margin: 0; font: 700 20px var(--display); }
+.mindmap-page-header .mindmap-actions { border: 0; padding: 0; }

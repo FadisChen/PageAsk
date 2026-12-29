@@ -24,6 +24,7 @@ export const SETTINGS_KEY = "pageAskSettings";
 export const SOURCE_KEY = "activeSource";
 export const MEMORIES_KEY = "pageAskMemories";
 export const HISTORY_KEY = "pageAskHistory";
+export const MINDMAP_KEY = "pageAskMindMap";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 // Keep a generous character guard for unusually token-efficient text, but use
 // the token limit below as the actual Live source budget.

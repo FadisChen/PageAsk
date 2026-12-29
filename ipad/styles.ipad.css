@@ -38,6 +38,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .ipad-body .source-summary .source-state { font-size: 12px; }
 .ipad-body .panel-shell .source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
 .ipad-body .panel-shell .source-actions .button { min-height: 44px; padding: 8px 10px; font-size: 14px; }
+@media (min-width: 420px) { .ipad-body .panel-shell .source-actions.has-source { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ipad-body .panel-shell .source-actions:not(.has-source) { grid-template-columns: minmax(0, 1fr); }
 .ipad-body .source-menu-item { min-height: 44px; padding: 10px 14px; font-size: 15px; }
 
@@ -151,6 +152,24 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .ipad-body .transcript-dialog { height: min(760px, calc(100dvh - 28px - var(--keyboard-offset))); }
 #settingsDialog .dialog-footer { position: sticky; bottom: 0; background: var(--sheet); padding-bottom: calc(15px + env(safe-area-inset-bottom)); }
 .ipad-body .dialog-header { padding: 16px 20px 14px; }
+.ipad-body .mindmap-dialog {
+  width: min(720px, calc(100vw - 28px));
+  height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--keyboard-offset));
+}
+.ipad-body .mindmap-dialog.is-fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
 
 /* ---- 觸控裝置沒有 hover：取消黏住的 hover 效果 --------------------------------------- */
 @media (hover: none) {
