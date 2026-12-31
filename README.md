@@ -1,19 +1,18 @@
 # PageAsk
 
-PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live 擴充功能。它可以把目前網頁、使用者選取的內容或本機檔案轉成參考來源，進行可插話的即時語音／文字對談；也可以在陪伴模式中使用本機長期記憶。
+PageAsk 是以 Chrome Manifest V3 Side Panel 為主要工作區的 Gemini Live 擴充功能。它可以把目前網頁、使用者選取的內容或本機檔案轉成參考來源，進行可插話的即時語音／文字對談；也可以不加來源直接聊天。人格與本機長期記憶在兩種情況下都能使用。
 
 本專案已在 PageAsk 內整合 Luna 真人 2D Avatar。Side panel 是完整工作區，字幕直接疊在 Avatar 下緣，不會壓縮顯示區。
 
 ## 主要功能
 
-- 閱讀模式：使用整頁內容、網頁區塊、右鍵反白文字或本機檔案作為對談來源
+- 單一對談流程：來源選填，可用整頁內容、網頁區塊、右鍵反白文字或本機檔案；開場前或對談中都能加入、更換或移除
 - 本機來源支援 PDF、TXT、Markdown、CSV 與 JSON；檔案先在瀏覽器內抽取文字（TXT/CSV 自動辨識 UTF-8 或 Big5；沒有文字層的掃描 PDF 會提示不支援）
-- 陪伴模式：不需要來源即可開始對談
 - Gemini 4 Live 雙向語音、文字輸入、雙方字幕、VAD、插話、session resumption 與重連
 - Side panel 內顯示 Luna 真人 2D Avatar，支援表情、待機動作與 lip-sync
 - 心智圖：把閱讀來源或本場對話整理成心智圖與摘要（按鈕或直接用說的），可縮放、放大分頁檢視、下載 SVG／PNG；只保留最後一張
 - Tavily 網路搜尋、Google 地圖查詢（皆選填 BYOK）與非同步 YouTube 影片分析
-- 陪伴人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
+- 人格可編輯；長期記憶可新增、編輯、刪除、鎖定與會後整理
 - 對談歷史紀錄：搜尋、展開逐字稿、釘選、刪除與匯出 Markdown
 - 純文字模式：不申請麥克風也能使用 Live 文字輸入與字幕
 - 分享畫面／鏡頭：對談中分享分頁、視窗、螢幕，或開鏡頭（一次一種）；最多每秒一張 JPEG，畫面沒變化時只每 10 秒送一張
@@ -32,7 +31,7 @@ Side panel 統一管理語音、字幕、Avatar、來源、設定、歷史紀錄
 - Live session 使用 context window compression（25,000 tokens 觸發、sliding window 目標 8,000 tokens）、session resumption 與 GoAway/斷線重連。
 - 純文字回應若停在明顯未完成的句子，client 會自動要求最多兩次續接；語音模式則維持一般 turn 完成流程。
 - 表情與動作工具只控制角色，不列入工具 feed 或口語回覆；網路搜尋、YouTube 與瀏覽器工具結果才會顯示在工具區。
-- 結束對談時會保存逐字稿歷史；陪伴模式若啟用記憶，會再以輔助模型（預設 `gemini-flash-lite-latest`，可在設定中修改）整理未鎖定記憶。
+- 結束對談時會保存逐字稿歷史；啟用記憶且整場沒用過來源時，會再以輔助模型（預設 `gemini-flash-lite-latest`，可在設定中修改）整理未鎖定記憶。
 
 ## 系統架構
 
@@ -56,7 +55,7 @@ flowchart LR
 - `js/audio.js`：麥克風 AudioWorklet、PCM 音訊輸入、音訊播放與輸出分析器
 - `js/screen-share.js`：螢幕與鏡頭擷取、畫面變化判斷、縮圖與 JPEG 影格
 - `js/file-parser.js`：PDF.js 與文字檔解析
-- `js/history.js` / `js/memory.js`：歷史紀錄與陪伴記憶的清理、上限、匯出與整理
+- `js/history.js` / `js/memory.js`：歷史紀錄與長期記憶的清理、上限、匯出與整理
 - `js/avatar/`：Luna 真人模式的合成與網格動作、表情、手勢、狀態機與 lip-sync
 - `js/browser-tools.js`：瀏覽器工具宣告、權限清單、安全 URL 驗證與 mutation 分類
 
@@ -71,7 +70,7 @@ Live client 不直接呼叫 Chrome API。瀏覽器操作集中在 service worker
 | `search_web` | 以 Tavily 搜尋補充即時來源 | 僅在設定 Tavily API key 時提供；結果以 `WHEN_IDLE` 回傳 |
 | `find_place` | 以 Google 地圖查詢地點、地址、評分與營業狀態 | 僅在設定 Google Maps API key 時提供；可選用目前位置作為 5 公里偏好範圍；結果以 `WHEN_IDLE` 回傳，側欄同時顯示地點卡片 |
 | `analyze_youtube_video` | 分析公開 YouTube 影片與指定時間片段 | 輔助模型（預設 Gemini 3.5 Flash-Lite），非同步執行 |
-| `create_mind_map` | 把目前來源或本場對話整理成心智圖 | 一律提供（陪伴模式只整理對話）；以輔助模型產生，只把標題與摘要回傳給 Live，結果以 `WHEN_IDLE` 回傳 |
+| `create_mind_map` | 把目前來源或本場對話整理成心智圖 | 一律提供（沒有來源時只能整理對話）；以輔助模型產生，只把標題與摘要回傳給 Live，結果以 `WHEN_IDLE` 回傳 |
 | `set_avatar_emotion` | 設定 Avatar 情緒 | `BLOCKING`，回覆立即回傳，避免重複回答 |
 | `play_avatar_gesture` | 播放 Avatar 手勢 | `BLOCKING`，回覆立即回傳，避免重複回答 |
 
@@ -159,7 +158,7 @@ dist/
 - Gemini、Tavily 與 Google Maps API key 未加密保存在 `chrome.storage.local`，只適合個人裝置使用。
 - 目前來源保存在 `chrome.storage.session`，Chrome 重啟後會清除。
 - Side panel 隱藏或卸載時，若沒有進行中的對談／記憶整理，暫存來源與當前字幕會清除；歷史、設定與長期記憶不受影響。
-- 陪伴模式長期記憶、歷史紀錄與設定保存在本機 extension storage。
+- 長期記憶、歷史紀錄與設定保存在本機 extension storage。
 - 產生心智圖時，閱讀來源或本場逐字稿會傳送給 Gemini 輔助模型。最後一張心智圖（標題、摘要、節點，不含原文）保存在本機，移除來源不會刪除它。
 - 原始檔案會先在瀏覽器本機抽取文字，不會上傳至 Gemini Files API；抽取結果才會送往 Gemini。
 - 字幕、音訊、網路搜尋工作與 Live session handle 只存在記憶體；逐字稿在使用者結束對談後才用於歷史紀錄與記憶整理。

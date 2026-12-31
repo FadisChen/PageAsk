@@ -64,9 +64,8 @@ test("layout keeps every node apart, including tall parents and forests", () => 
   }
 });
 
-test("companion mode only offers the conversation scope", () => {
+test("the mind map tool always offers both scopes", () => {
   assert.deepEqual(buildMindmapDeclaration().parameters.properties.scope.enum, ["source", "conversation"]);
-  assert.deepEqual(buildMindmapDeclaration({ companion: true }).parameters.properties.scope.enum, ["conversation"]);
 });
 
 test("only a valid mind map is stored and loaded", async () => {

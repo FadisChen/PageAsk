@@ -16,6 +16,13 @@
 
 既有模組的說明見 `README.md` 與 `ipad/IMPLEMENTATION.md`。
 
+## 對談
+
+`buildSystemInstruction({ persona, memories, source, date, webSearch })` 依序組合人格、固定規則、來源規則、目前時間、記憶與來源內容。來源規則一律附上，因為來源可能中途才加入；沒有來源時不附來源內容。
+
+- 開場的來源在系統指示內；中途的變更由 `LiveSession.updateSource` 以 `clientContent` 送出，重連後重送最新一份。
+- `state.sessionSources` 記錄本場用過的來源。是否整理記憶、歷史紀錄與 iPad 草稿的 `mode` 都由它推導（非空為 `reading`，否則為 `companion`）。
+
 ## 心智圖
 
 | 檔案 | 責任 |
@@ -37,8 +44,8 @@ layoutMindmap(nodes, measure)                          // → { boxes, edges, wi
 
 // js/mindmap.js
 generateMindmap({ apiKey, model, text, signal, fetchImpl }) // → { title, summary, nodes }
-buildMindmapDeclaration({ companion })                 // Live 工具宣告
-buildMindmapRules({ companion })                       // 附加的系統指示
+buildMindmapDeclaration()                              // Live 工具宣告
+buildMindmapRules()                                    // 附加的系統指示
 
 // js/storage.js
 loadMindmap() / saveMindmap(record)
@@ -76,7 +83,7 @@ loadMindmap() / saveMindmap(record)
 | 情況 | 處理 |
 |---|---|
 | 未填 API key | 開啟設定，不送出請求 |
-| 沒有來源或逐字稿 | 按鈕停用；語音工具回傳原因 |
+| 沒有來源或逐字稿 | 按鈕隱藏或停用；語音工具回傳原因 |
 | HTTP 錯誤 | 經 `friendlyApiError` 顯示在對話框內 |
 | 回應不是合法 JSON 或節點不合法 | 顯示格式錯誤，可重試 |
 | 使用者取消、對談結束中止工具 | 不顯示錯誤，保留舊圖 |

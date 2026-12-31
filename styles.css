@@ -87,15 +87,11 @@ h1, h2, h3, p { margin-top: 0; }
 
 .source-section, .conversation-section { padding-top: 0; }
 .panel-shell > * { min-width: 0; }
-.panel-shell > header, .panel-shell > nav, .panel-shell > .source-section { flex: none; }
+.panel-shell > header, .panel-shell > .source-section { flex: none; }
 .panel-shell .masthead { padding: 0 0 8px; }
 .panel-shell .masthead h1 { font-size: 25px; }
 .panel-shell .eyebrow { font-size: 8px; }
 .panel-shell .icon-button { width: 32px; height: 32px; }
-.panel-shell .mode-switch { margin: 0; }
-.panel-shell .mode-option { display: flex; align-items: baseline; gap: 8px; min-height: 34px; padding: 7px 12px; }
-.panel-shell .mode-option strong { font-size: 15px; }
-.panel-shell .mode-option span { font-size: 8px; }
 .source-summary { display: flex; align-items: center; gap: 8px; }
 .source-summary-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; border: 0; background: transparent; padding: 4px 0; color: var(--green-deep); font-size: 12px; text-align: left; cursor: pointer; }
 .source-summary-button:disabled { color: var(--muted); cursor: default; }
@@ -140,8 +136,9 @@ h1, h2, h3, p { margin-top: 0; }
 .source-warning { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #e1b7aa; color: var(--rust); font-size: 11px; }
 
 .source-actions, .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.source-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.source-actions { grid-template-columns: minmax(0, 1fr) auto auto; }
 .source-actions:not(.has-source) { grid-template-columns: minmax(0, 1fr); }
+.panel-shell .source-actions .source-icon { display: grid; width: 40px; padding: 0; place-items: center; }
 .source-menu { position: relative; display: grid; min-width: 0; }
 .source-menu-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .source-menu-toggle::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
@@ -390,41 +387,6 @@ h1, h2, h3, p { margin-top: 0; }
 .privacy-note p { margin: 5px 0 0; color: #625233; font-size: 12px; line-height: 1.65; }
 .settings-footer { padding: 24px 32px 30px; }
 
-.mode-switch {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 14px;
-  border: 1px solid var(--ink);
-  background: rgba(255, 250, 240, .44);
-  box-shadow: 5px 5px 0 rgba(24, 35, 31, .08);
-}
-.mode-switch::after {
-  content: "";
-  position: absolute;
-  inset: 7px 50% 7px auto;
-  border-left: 1px solid var(--rule);
-  pointer-events: none;
-}
-.mode-option {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 9px;
-  min-height: 48px;
-  padding: 10px 13px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: background .18s ease, color .18s ease;
-}
-.mode-option span { color: var(--muted); font-size: 8px; font-weight: 900; letter-spacing: .15em; }
-.mode-option strong { font: 700 16px var(--display); }
-.mode-option.is-active { background: var(--green-deep); color: var(--sheet); }
-.mode-option.is-active span { color: #b9d6cc; }
-.mode-option:disabled { cursor: not-allowed; opacity: .7; }
-
 .dialog-section {
   display: grid;
   gap: 16px;
@@ -540,7 +502,6 @@ h1, h2, h3, p { margin-top: 0; }
   .memory-meta { grid-template-columns: 1fr auto; }
   .memory-meta > span { grid-column: 1 / -1; grid-row: 2; text-align: left; }
   .memory-item-actions { grid-column: 2; grid-row: 1; }
-  .mode-option { grid-template-columns: 1fr; gap: 2px; }
   .options-body { padding: 28px 16px; }
   .options-hero { grid-template-columns: 1fr; gap: 18px; }
   .settings-section { grid-template-columns: 54px 1fr; }
@@ -558,8 +519,7 @@ h1, h2, h3, p { margin-top: 0; }
   .panel-shell { padding: 8px 12px; gap: 5px; }
   .panel-shell .masthead { padding-bottom: 5px; }
   .panel-shell .masthead h1 { font-size: 22px; }
-  .panel-shell .masthead .eyebrow, .panel-shell .mode-option span { display: none; }
-  .panel-shell .mode-option { padding: 5px 10px; }
+  .panel-shell .masthead .eyebrow { display: none; }
   .conversation-section { gap: 4px; grid-template-rows: auto minmax(0, 1fr) auto; }
   .voice-copy strong { font-size: 13px; }
   .voice-copy span { font-size: 10px; }

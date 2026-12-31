@@ -103,7 +103,7 @@ backend 介面：
 
 - 不顯示、不提供瀏覽器工具相關設定與按鈕。
 
-保留的設定：Gemini API key（測試並儲存）、Tavily key、Google Maps key、使用目前位置、顯示逐字稿、看畫面時主動回應、聲線、輔助模型、對談模式、陪伴人格、長期記憶開關與預算。
+保留的設定：Gemini API key（測試並儲存）、Tavily key、Google Maps key、使用目前位置、顯示逐字稿、看畫面時主動回應、聲線、輔助模型、人格、長期記憶開關與預算。
 
 另外新增 iPad 專用設定，存在同一個 settings 物件的 `ipad` 欄位，由 `ipad/app.js` 自行清理：
 
@@ -180,7 +180,7 @@ LiveSession 已經支援 `additionalToolDeclarations` 和 `toolHandlers`，iPad 
 
 1. **Wake Lock**：對談開始時 `navigator.wakeLock.request("screen")`，`visible` 時若仍在對談就重新申請，對談結束時釋放。不支援時靜默略過。
 2. **`visibilitychange` → hidden**、**`pagehide`**：
-   - 呼叫 `onHidden()`，由 app 把目前逐字稿寫入 IndexedDB 的 `local:pageAskTranscriptDraft`（含 `mode`、`source.title`、`startedAt`、`lines`）。
+   - 呼叫 `onHidden()`，由 app 把目前逐字稿寫入 IndexedDB 的 `local:pageAskTranscriptDraft`（含 `mode`（用過來源為 `reading`，否則為 `companion`）、`source.title`、`startedAt`、`lines`）。
    - 對談進行中每 30 秒也寫一次草稿。
 3. **`visibilitychange` → visible**：
    - `audioContext.resume()`（若狀態為 `suspended` 或 `interrupted`）。

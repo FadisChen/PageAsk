@@ -34,7 +34,6 @@ test("legacy settings receive companion defaults without losing existing values"
   assert.equal(cleanSettings({ mapsUseLocation: "yes" }).mapsUseLocation, false);
   assert.equal(settings.liveModel, DEFAULT_LIVE_MODEL);
   assert.equal(settings.voiceName, "Aoede");
-  assert.equal(settings.conversationMode, "reading");
   assert.equal(settings.companionSystemPrompt, DEFAULT_COMPANION_SYSTEM_PROMPT);
   assert.equal(settings.companionMemoryEnabled, true);
   assert.equal(settings.companionMemoryBudgetTokens, 3000);
@@ -65,15 +64,17 @@ test("only Gemini 4 Live is preserved and older or unknown values fall back to i
 
 test("companion settings are validated and bounded", () => {
   const settings = cleanSettings({
-    conversationMode: "unknown",
     companionSystemPrompt: "   ",
     companionMemoryEnabled: false,
     companionMemoryBudgetTokens: 999999,
   });
-  assert.equal(settings.conversationMode, "reading");
   assert.equal(settings.companionSystemPrompt, DEFAULT_COMPANION_SYSTEM_PROMPT);
   assert.equal(settings.companionMemoryEnabled, false);
   assert.equal(settings.companionMemoryBudgetTokens, 12000);
+});
+
+test("legacy conversationMode is dropped from cleaned settings", () => {
+  assert.equal("conversationMode" in cleanSettings({ conversationMode: "companion" }), false);
 });
 
 test("legacy avatarMode is dropped from cleaned settings", () => {

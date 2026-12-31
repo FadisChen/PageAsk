@@ -21,7 +21,7 @@ test("clearing and replacing a source during a conversation preserves transcript
   const oldSource = { title: "第一篇", text: "舊資料" };
   const transcript = { lines: ["既有對話"] };
   const state = {
-    started: true, activeMode: "reading", source: oldSource, transcript,
+    started: true, source: oldSource, transcript,
     sessionSources: [{ title: oldSource.title }],
     session: { updateSource: source => updates.push(source) },
   };

@@ -24,6 +24,6 @@ test("app settings force Luna and persist the ipad field next to the shared sett
   assert.deepEqual(reloaded.ipad, { keepAwake: false });
 
   // A later save that only changes a shared field keeps the ipad field.
-  await saveAppSettings({ ...reloaded, conversationMode: "companion" }, backend);
+  await saveAppSettings({ ...reloaded, voiceName: "Aoede" }, backend);
   assert.deepEqual((await loadAppSettings(backend)).ipad, { keepAwake: false });
 });

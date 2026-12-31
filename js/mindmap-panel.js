@@ -137,10 +137,10 @@ export function createMindmapPanel({ getText, getSettings, onNeedKey, enlarge, s
   return { generate, start, showLast, dialog };
 }
 
-export function createMindmapToolHandlers(panel, { companion = false } = {}) {
+export function createMindmapToolHandlers(panel) {
   return {
     [MINDMAP_TOOL_NAME]: async ({ call, signal }) => {
-      const scope = companion || call.args?.scope === "conversation" ? "conversation" : "source";
+      const scope = call.args?.scope === "conversation" ? "conversation" : "source";
       try {
         const { title, summary } = await panel.generate(scope, { signal });
         return { response: { result: "心智圖已顯示在畫面上。", title, summary }, scheduling: "WHEN_IDLE" };

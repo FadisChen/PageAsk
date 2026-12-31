@@ -103,7 +103,7 @@ Service Worker 與剪貼簿 API 需要 `https` 或 `localhost`。擴充版的 `n
 
 - Gemini Live 語音、VAD、插話、字幕、純文字模式、session resumption
 - **Luna 真人 2D Avatar**：表情、嘴型、眨眼、`play_avatar_gesture`（Luna 會以點頭和前傾呈現）
-- 陪伴模式、人格設定、長期記憶與會後整理
+- 單一對談流程（來源選填）、人格設定、長期記憶與會後整理
 - 歷史紀錄：搜尋、釘選、匯出 Markdown
 - 檔案來源：PDF、TXT、MD、CSV、JSON，從「檔案」App 選取
 - YouTube 分析（輔助模型，走 Gemini REST）

@@ -13,7 +13,6 @@ import { describeRepeatedReply, GuardedLiveSession } from "../js/duplicate-reply
 import { parseSourceFile } from "../js/file-parser.js";
 import { setupSourceMenu } from "../js/source-menu.js";
 import {
-  buildCompanionSystemInstruction,
   buildSystemInstruction,
   checkRequiredModels,
   checkTavilyKey,
@@ -138,8 +137,8 @@ export class TranscriptCollector {
 }
 
 const elements = Object.fromEntries([
-  "settingsButton", "historyButton", "mindmapButton", "sourceMindmapButton", "transcriptMindmapButton", "readingModeButton", "companionModeButton",
-  "sourceSection", "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
+  "settingsButton", "historyButton", "mindmapButton", "sourceMindmapButton", "transcriptMindmapButton",
+  "sourceState", "sourceCard", "sourceKind", "sourceTitle", "sourcePreview",
   "sourceLink", "sourceWarning", "pasteSourceButton", "urlSourceButton", "uploadButton", "fileInput", "clearSourceButton",
   "sourceActions", "sourceMenuButton", "sourceMenuList",
   "pasteDialog", "pasteForm", "pasteTextarea", "pasteCloseButton", "pasteCancelButton", "pasteApplyButton",
@@ -148,7 +147,7 @@ const elements = Object.fromEntries([
   "previewDialog", "previewCloseButton", "previewKind", "previewTitle", "previewStats", "previewText", "previewLink", "previewWarning",
   "previewCancelButton", "previewApplyButton",
   "storageWarningBar", "recoveryBar", "recoverSaveButton", "recoverDiscardButton", "updateBar", "reloadButton",
-  "conversationHeading", "connectionPill", "connectionText", "voiceStage", "levelBar", "trueManAvatarCanvas", "avatarFallback",
+  "connectionPill", "connectionText", "voiceStage", "levelBar", "trueManAvatarCanvas", "avatarFallback",
   "sourceDetailsButton", "sourceSummaryTitle", "sourceDialog", "sourceCloseButton",
   "captionText", "transcriptButton", "transcriptDialog", "transcriptCloseButton", "latestTranscriptButton",
   "callActions", "startButton", "muteButton", "screenShareButton", "cameraButton", "cameraFlipButton", "screenshotButton", "screenshotInput",
@@ -192,7 +191,6 @@ const state = {
   ending: false,
   muted: false,
   microphoneActive: false,
-  activeMode: null,
   activeProactiveVideo: false,
   activeMemoryEnabled: false,
   activeMemoryConfig: null,
@@ -283,8 +281,6 @@ elements.panelSettingsForm.addEventListener("submit", submitSettings);
 elements.settingsDialog.addEventListener("click", (event) => {
   if (event.target === elements.settingsDialog) closeSettings();
 });
-elements.readingModeButton.addEventListener("click", () => setConversationMode("reading"));
-elements.companionModeButton.addEventListener("click", () => setConversationMode("companion"));
 setupSourceMenu({ toggle: elements.sourceMenuButton, list: elements.sourceMenuList });
 elements.pasteSourceButton.addEventListener("click", pasteReadingSource);
 elements.urlSourceButton.addEventListener("click", openUrlSourceDialog);
@@ -345,17 +341,10 @@ for (const dialog of [elements.sourceDialog, elements.transcriptDialog, elements
 
 void monitorMicrophonePermission();
 
-async function clearTemporaryContent() {
-  state.transcript = new TranscriptCollector();
-  followTranscript = true;
-  state.source = null;
-  await clearSource();
-}
-
 function applySource(source) {
   if (JSON.stringify(state.source) === JSON.stringify(source)) return;
   state.source = source;
-  if (state.started && !state.ending && state.activeMode === "reading") {
+  if (state.started && !state.ending) {
     state.session?.updateSource(source);
     if (source && !state.sessionSources.some((item) => item.title === source.title)) {
       state.sessionSources.push({ title: source.title });
@@ -687,10 +676,6 @@ async function startSession() {
     return;
   }
 
-  const mode = state.settings.conversationMode;
-  if (mode === "reading" && !state.source) {
-    return toast("請先貼上閱讀來源、輸入網址或選擇檔案。", true);
-  }
   const useMicrophone = !state.settings.textOnly;
   const audio = new BrowserAudioEngine({
     onAudioChunk: (bytes) => state.session?.sendAudio(bytes),
@@ -708,9 +693,8 @@ async function startSession() {
   state.audio = audio;
   state.started = true;
   state.sessionStartedAt = Date.now();
-  state.activeMode = mode;
-  state.sessionSources = mode === "reading" && state.source ? [{ title: state.source.title }] : [];
-  state.activeMemoryEnabled = mode === "companion" && state.settings.companionMemoryEnabled;
+  state.sessionSources = state.source ? [{ title: state.source.title }] : [];
+  state.activeMemoryEnabled = state.settings.companionMemoryEnabled;
   state.activeMemoryConfig = state.activeMemoryEnabled ? {
     apiKey: state.settings.apiKey,
     budgetTokens: state.settings.companionMemoryBudgetTokens,
@@ -739,25 +723,22 @@ async function startSession() {
   const initialSource = state.source;
   const { tavilyApiKey, mapsApiKey } = state.settings;
   const webSearch = Boolean(tavilyApiKey);
-  const systemInstruction = mode === "companion"
-    ? buildCompanionSystemInstruction(
-      state.settings.companionSystemPrompt,
-      promptMemories.memories.map((memory) => memory.content),
-      new Date(),
-      { webSearch },
-    )
-    : buildSystemInstruction(state.source, { webSearch });
+  const systemInstruction = buildSystemInstruction({
+    persona: state.settings.companionSystemPrompt,
+    memories: promptMemories.memories.map((memory) => memory.content),
+    source: state.source,
+    webSearch,
+  });
   const mapsEnabled = Boolean(mapsApiKey);
-  const companion = mode === "companion";
-  const workspaceInstruction = `${buildMindmapRules({ companion })}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
+  const workspaceInstruction = `${buildMindmapRules()}${mapsEnabled ? buildFindPlaceRules({ webSearch }) : ""}`;
   // 網路搜尋改由 iPad 版自己的 handler 執行，才能把 CORS 失敗轉成清楚的說明。
   const additionalToolDeclarations = [
-    buildMindmapDeclaration({ companion }),
+    buildMindmapDeclaration(),
     ...(webSearch ? [{ ...WEB_SEARCH_FUNCTION_DECLARATION, behavior: "NON_BLOCKING" }] : []),
     ...(mapsEnabled ? [buildFindPlaceDeclaration({ webSearch })] : []),
   ];
   const toolHandlers = {
-    ...createMindmapToolHandlers(mindmapPanel, { companion }),
+    ...createMindmapToolHandlers(mindmapPanel),
     ...(webSearch ? createSearchToolHandlers(tavilyApiKey) : {}),
     ...(mapsEnabled ? createPlaceToolHandlers() : {}),
   };
@@ -810,7 +791,7 @@ async function startSession() {
       },
     });
     state.session.start();
-    if (mode === "reading" && state.source !== initialSource) state.session.updateSource(state.source);
+    if (state.source !== initialSource) state.session.updateSource(state.source);
   } catch (error) {
     if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
       renderMicrophonePermission("denied");
@@ -868,14 +849,6 @@ function resetSecretFields() {
     input.type = "password";
     button.textContent = "顯示";
   }
-}
-
-async function setConversationMode(mode) {
-  if (state.started || state.ending || state.memoryProcessing || state.settings.conversationMode === mode) return;
-  state.settings = await saveAppSettings({ ...state.settings, conversationMode: mode }, storageBackend);
-  await clearTemporaryContent();
-  setStatus("ready");
-  renderAll();
 }
 
 function memoryEditingBlocked() {
@@ -1082,8 +1055,9 @@ function showSettingsTestStatus(message, isError = false, isSuccess = false) {
 async function endSession(showNotice = true, processMemory = true) {
   if ((!state.started && !state.audio) || state.ending) return;
   state.ending = true;
-  const completedMode = state.activeMode;
-  const shouldProcessMemory = processMemory && completedMode === "companion" && state.activeMemoryEnabled;
+  // 用過來源的對談不整理記憶，避免把文章內容記成使用者的資訊。
+  const usedSource = state.sessionSources.length > 0;
+  const shouldProcessMemory = processMemory && !usedSource && state.activeMemoryEnabled;
   const transcript = state.transcript.snapshot();
 
   void lifecycle.setConversationActive(false);
@@ -1101,8 +1075,8 @@ async function endSession(showNotice = true, processMemory = true) {
   let historySaved = !transcript.length;
   if (transcript.length) {
     const entry = createHistoryEntry({
-      mode: completedMode,
-      sources: completedMode === "reading" ? state.sessionSources : [],
+      mode: usedSource ? "reading" : "companion",
+      sources: state.sessionSources,
       transcript,
       startedAt: state.sessionStartedAt,
       endedAt: Date.now(),
@@ -1151,14 +1125,12 @@ async function endSession(showNotice = true, processMemory = true) {
       notice = `記憶更新失敗：${friendlyApiError(error)}`;
       noticeIsError = true;
     } finally {
-      state.transcript = new TranscriptCollector();
       state.memoryProcessing = false;
       if (elements.settingsDialog.open) renderMemoryList();
     }
   }
 
   state.ending = false;
-  state.activeMode = null;
   state.activeMemoryEnabled = false;
   state.activeMemoryConfig = null;
   setStatus("stopped");
@@ -1440,7 +1412,7 @@ function renderMemoryList() {
   if (!state.memories.length) {
     const empty = document.createElement("p");
     empty.className = "memory-empty";
-    empty.textContent = "還沒有留下記憶。你可以手動新增，或在陪伴對談結束後交給小書僮整理。";
+    empty.textContent = "還沒有留下記憶。你可以手動新增，或在沒有使用來源的對談結束後交給小書僮整理。";
     elements.memoryList.appendChild(empty);
     return;
   }
@@ -1654,23 +1626,7 @@ function historyFileName(entry) {
   return `pageask-${date}-${entry.id}.md`;
 }
 
-function renderMode() {
-  const mode = state.activeMode || state.settings.conversationMode;
-  const locked = state.started || state.ending || state.memoryProcessing;
-  const companion = mode === "companion";
-  elements.readingModeButton.classList.toggle("is-active", !companion);
-  elements.companionModeButton.classList.toggle("is-active", companion);
-  elements.readingModeButton.setAttribute("aria-pressed", String(!companion));
-  elements.companionModeButton.setAttribute("aria-pressed", String(companion));
-  elements.readingModeButton.disabled = locked;
-  elements.companionModeButton.disabled = locked;
-  elements.sourceSection.classList.toggle("is-hidden", companion);
-  elements.conversationHeading.textContent = companion ? "陪伴對談" : "即時對談";
-  elements.startButton.textContent = companion ? "開始陪伴" : "開始對談";
-}
-
 function renderAll() {
-  renderMode();
   renderSource();
   renderControls();
   renderTranscript();
@@ -1681,7 +1637,7 @@ function renderAll() {
 function renderSource() {
   const source = state.source;
   elements.sourceDetailsButton.disabled = !source;
-  elements.sourceSummaryTitle.textContent = source ? source.title : "加入一份閱讀來源";
+  elements.sourceSummaryTitle.textContent = source ? source.title : "加入一份閱讀來源（選填）";
   elements.sourceDetailsButton.title = source ? `${source.title} — 查看來源` : "貼上來源、輸入網址或選擇檔案";
   elements.sourceCard.classList.toggle("is-empty", !source);
   if (!source) {
@@ -1724,7 +1680,6 @@ function renderSource() {
 
 function renderControls() {
   const controlsLocked = state.started || state.ending || state.memoryProcessing;
-  const requiresSource = state.settings.conversationMode === "reading";
   const textOnly = state.settings.textOnly;
   elements.pasteSourceButton.disabled = state.ending || state.memoryProcessing;
   elements.urlSourceButton.disabled = state.ending || state.memoryProcessing;
@@ -1733,7 +1688,7 @@ function renderControls() {
   renderSourceMenu();
   elements.sourceMindmapButton.classList.toggle("is-hidden", !state.source);
   elements.sourceMindmapButton.disabled = state.ending || state.memoryProcessing;
-  elements.startButton.disabled = controlsLocked || (requiresSource && !state.source);
+  elements.startButton.disabled = controlsLocked;
   elements.settingsTextOnly.disabled = controlsLocked;
   elements.muteButton.disabled = !state.started || state.ending || !state.microphoneActive;
   elements.muteButton.classList.toggle("is-hidden", textOnly);
@@ -1789,9 +1744,8 @@ function renderTranscript() {
       elements.transcript.append(elements.transcriptEmpty);
     }
     const copy = elements.transcriptEmpty.querySelector("p");
-    const companion = (state.activeMode || state.settings.conversationMode) === "companion";
-    copy.textContent = companion && state.settings.companionMemoryEnabled
-      ? "逐字稿會用於會後整理長期記憶，並保存一份到歷史紀錄；對談中途離開 App 時會先存成草稿，下次開啟可以選擇保存。"
+    copy.textContent = state.settings.companionMemoryEnabled
+      ? "逐字稿會保存到歷史紀錄；沒有使用來源的對談，結束後還會用來整理長期記憶。對談中途離開 App 時會先存成草稿，下次開啟可以選擇保存。"
       : "開始後，你和 小書僮 的即時字幕會留在這裡；按下「結束」後會保存到歷史紀錄，對談中途離開 App 時會先存成草稿。";
     return;
   }
@@ -2036,7 +1990,7 @@ async function handleForeground(hiddenMs) {
 function saveTranscriptDraft() {
   if (!state.started) return draftQueue;
   const draft = buildTranscriptDraft({
-    mode: state.activeMode,
+    mode: state.sessionSources.length ? "reading" : "companion",
     sourceTitle: state.sessionSources[0]?.title,
     startedAt: state.sessionStartedAt,
     lines: state.transcript.preview(),

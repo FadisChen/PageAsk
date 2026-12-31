@@ -1,5 +1,4 @@
 import {
-  CONVERSATION_MODES,
   DEFAULT_SETTINGS,
   getLiveModelOption,
   HISTORY_KEY,
@@ -51,9 +50,6 @@ export function cleanSettings(value) {
     liveModel: getLiveModelOption(settings.liveModel).id,
     voiceName: VOICES.includes(settings.voiceName) ? settings.voiceName : DEFAULT_SETTINGS.voiceName,
     auxiliaryModel: cleanModelId(settings.auxiliaryModel, DEFAULT_SETTINGS.auxiliaryModel),
-    conversationMode: CONVERSATION_MODES.includes(settings.conversationMode)
-      ? settings.conversationMode
-      : DEFAULT_SETTINGS.conversationMode,
     companionSystemPrompt: settings.companionSystemPrompt === LEGACY_COMPANION_SYSTEM_PROMPT
       ? DEFAULT_SETTINGS.companionSystemPrompt
       : cleanString(

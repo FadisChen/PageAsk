@@ -60,7 +60,6 @@ test("temporary content clears only when closing the side panel or changing mode
   assert.doesNotMatch(panel, /visibilitychange/);
   assert.match(panel, /window\.addEventListener\("beforeunload",[\s\S]*?state\.session\?\.stop\(false\);[\s\S]*?clearTemporaryContent\(\)/);
   assert.match(panel, /async function clearTemporaryContent\(\)[\s\S]*?state\.transcript = new TranscriptCollector\(\);[\s\S]*?state\.source = null;[\s\S]*?await clearSource\(\)/);
-  assert.match(panel, /async function setConversationMode\(mode\)[\s\S]*?await clearTemporaryContent\(\)/);
 });
 
 test("settings stay inside the side panel dialog", async () => {
@@ -134,17 +133,16 @@ test("streaming transcript updates existing rows instead of rebuilding the full 
   assert.doesNotMatch(renderer, /replaceChildren\(\)/);
 });
 
-test("companion mode can start without a source and exposes local memory controls", async () => {
+test("conversations can start without a source and expose local memory controls", async () => {
   const html = await readFile(path.join(root, "sidepanel.html"), "utf8");
   const panel = await readFile(path.join(root, "sidepanel.js"), "utf8");
-  assert.match(html, /id="readingModeButton"/);
-  assert.match(html, /id="companionModeButton"/);
   assert.match(html, /id="settingsCompanionPrompt"/);
   assert.match(html, /id="settingsMemoryEnabled"/);
   assert.match(html, /id="settingsMemoryBudget"[^>]+max="12000"/);
   assert.match(html, /id="memoryList"/);
-  assert.match(panel, /mode === "reading" && !state\.source/);
-  assert.match(panel, /buildCompanionSystemInstruction/);
+  assert.match(panel, /startButton\.disabled = controlsLocked;/);
+  assert.match(panel, /processMemory && !usedSource && state\.activeMemoryEnabled/);
+  assert.match(panel, /buildSystemInstruction/);
   assert.match(panel, /fitMemoriesToBudget\(state\.memories, state\.activeMemoryConfig\.budgetTokens\)/);
   assert.match(panel, /promptMemories\.memories\.map/);
   assert.match(panel, /processCompanionMemory/);
@@ -264,7 +262,7 @@ test("reading sources use one dropdown plus a remove button shown only with a so
     assert.ok(menu, htmlPath);
     for (const id of items) assert.match(menu[1], new RegExp(`id="${id}"[^>]*role="menuitem"`), `${htmlPath} ${id}`);
     assert.match(html, /id="sourceMenuButton"[^>]*aria-haspopup="menu"/);
-    assert.match(html, /class="[^"]*is-hidden" id="clearSourceButton"[^>]*>移除來源</);
+    assert.match(html, /class="[^"]*is-hidden" id="clearSourceButton"[^>]*aria-label="移除來源"/);
     assert.match(script, /setupSourceMenu\(\{ toggle: elements\.sourceMenuButton, list: elements\.sourceMenuList \}\)/);
     assert.match(script, /clearSourceButton\.classList\.toggle\("is-hidden", !hasSource\)/);
     assert.match(script, /hasSource \? "更換來源" : "加入來源"/);
