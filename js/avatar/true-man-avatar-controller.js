@@ -292,7 +292,7 @@ export class TrueManAvatarController {
     const { width, height } = this.canvas;
     const scale = Math.min(width / W, height / H) * 0.98;
     const left = (width - W * scale) / 2;
-    const top = (height - H * scale) / 2;
+    const top = (height - H * scale) / (this.callbacks.alignBottom ? 1 : 2);
     if (!this.gl) {
       this.context.clearRect(0, 0, width, height);
       this.context.drawImage(this.texture, left, top, W * scale, H * scale);

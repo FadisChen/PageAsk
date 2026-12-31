@@ -219,6 +219,15 @@ h1, h2, h3, p { margin-top: 0; }
 .caption-heading .text-button { color: white; pointer-events: auto; text-shadow: 0 1px 3px #000; }
 .text-button { border: 0; border-bottom: 1px solid var(--rule); padding: 0 0 2px; background: transparent; color: var(--green); font-size: 10px; cursor: pointer; }
 .latest-caption p { margin: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; font-weight: 600; text-align: left; color: white; text-shadow: 0 1px 3px #000, 0 0 5px #000; pointer-events: auto; }
+.panel-body .voice-stage { container-type: size; --caption-reserve: 0px; }
+.panel-body .voice-stage:has(#captionText:not(.is-hidden)) { --caption-reserve: 64px; }
+.panel-body .avatar-canvas { top: var(--caption-reserve); height: calc(100% - var(--caption-reserve)); }
+/* 字幕只用 Luna 頭頂以上的空間：立繪 400×504、縮放 0.98，頭頂距底 472。 */
+.panel-body .latest-caption { --caption-space: calc(100cqh - min(115.6cqw, 0.918 * (100cqh - var(--caption-reserve))) - 4px); inset: 0 0 auto; max-height: var(--caption-space); padding: 6px 4px 0; gap: 4px; background: none; }
+.panel-body .camera-preview:not(.is-hidden) ~ .latest-caption { right: calc(min(30%, 140px) + 16px); }
+.panel-body .caption-heading, .panel-body .caption-heading .text-button { color: var(--green); text-shadow: none; }
+/* column-reverse 讓捲動停在最新一句；高度取整行，避免上緣切到半行字。 */
+.panel-body .latest-caption p { display: flex; flex-direction: column-reverse; overflow-anchor: none; max-height: round(down, var(--caption-space) - 27px, 1.6em); color: var(--ink); text-shadow: none; }
 .conversation-footer { min-height: 0; }
 .conversation-footer .microphone-notice { margin: 0; padding: 5px 8px; gap: 6px; }
 .conversation-footer .microphone-copy strong { font-size: 10px; }

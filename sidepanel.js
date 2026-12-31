@@ -346,6 +346,7 @@ async function initializeAvatar() {
 async function prepareAvatarController() {
   let loadError = null;
   const controller = new TrueManAvatarController(elements.trueManAvatarCanvas, {
+    alignBottom: true,
     onLoading: (progress) => showAvatarLoading(progress),
     onError: (error) => { loadError = error; showAvatarError(error); },
   });
@@ -387,7 +388,8 @@ function followAvatarPointer(event) {
   if (!unit) return;
   avatarController.setAim(
     (event.clientX - rect.left - rect.width / 2) / unit,
-    (event.clientY - rect.top - rect.height * 0.3) / unit,
+    // Her face sits about 3/4 of the way up the picture, which is flush with the bottom.
+    (event.clientY - rect.bottom + Math.min(rect.width * 1.26, rect.height) * 0.73) / unit,
   );
 }
 
